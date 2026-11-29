@@ -476,7 +476,7 @@
   </div>
 
   <!-- Main HUD Overlay (iPhone-First Mobile Layout) -->
-  <div class="fixed inset-0 z-10 pointer-events-none flex justify-center">
+  <div id="main-hud" class="fixed inset-0 z-10 pointer-events-none flex justify-center">
     <div class="w-full max-w-[430px] h-full flex flex-col justify-between px-4 pt-3.5 pb-4">
 
       <!-- Top Bar (Single Compact iPhone Row) -->
@@ -2695,6 +2695,20 @@
       });
       const lb = cloneDoc.querySelector('#photo-lightbox');
       if (lb) lb.classList.remove('open');
+      const toastEl = cloneDoc.querySelector('#toast-box');
+      if (toastEl) toastEl.classList.remove('show');
+      const allowedBodyIds = new Set([
+        'canvas-container', 'toast-box', 'envelope-overlay', 'main-hud',
+        'photo-lightbox', 'customize-drawer', 'share-modal', 'text-transfer-modal'
+      ]);
+      const cloneBody = cloneDoc.querySelector('body');
+      if (cloneBody) {
+        Array.from(cloneBody.children).forEach(child => {
+          if (child.tagName !== 'SCRIPT' && !allowedBodyIds.has(child.id)) {
+            child.remove();
+          }
+        });
+      }
 
       let htmlText = '<!DOCTYPE html>\n' + cloneDoc.outerHTML;
       const safeJson = JSON.stringify(configToBake).replace(/<\/script/gi, '<\\/script');
