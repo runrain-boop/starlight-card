@@ -1,0 +1,3060 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星光回憶卡片工坊 · Starlight Memory Card</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@300;400;500;600&family=Noto+Serif+TC:wght@400;600&display=swap');
+
+    :root {
+      --bg-top: #0c0719;
+      --bg-bottom: #1b0f2e;
+      --accent: #f3c677;
+      --accent-soft: rgba(243, 198, 119, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+      background: radial-gradient(circle at 60% 42%, var(--bg-bottom) 0%, var(--bg-top) 75%);
+      color: #f8f5ff;
+      user-select: none;
+    }
+
+    .font-serif-display {
+      font-family: 'Cormorant Garamond', 'Noto Serif TC', Georgia, serif;
+    }
+
+    .font-serif-tc {
+      font-family: 'Noto Serif TC', Georgia, serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* Glass panels */
+    .glass-pill {
+      background: rgba(16, 12, 30, 0.56);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .glass-panel {
+      background: rgba(15, 11, 28, 0.88);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Envelope Overlay */
+    #envelope-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(30, 18, 52, 0.94), rgba(9, 6, 18, 0.98));
+      transition: opacity 0.85s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.85s;
+    }
+
+    #envelope-overlay.hidden-env {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .envelope-card {
+      position: relative;
+      width: min(336px, 86vw);
+      aspect-ratio: 1.48 / 1;
+      background: linear-gradient(145deg, #f8f3e8 0%, #ede4d3 100%);
+      border-radius: 10px;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 248, 232, 0.35);
+      color: #3a2d24;
+      overflow: visible;
+      perspective: 1100px;
+      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .envelope-flap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 54%;
+      background: linear-gradient(180deg, #f2ead9 0%, #e5dac5 100%);
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      transform-origin: top center;
+      transition: transform 0.65s cubic-bezier(0.4, 0, 0.2, 1), z-index 0s linear 0.22s;
+      z-index: 6;
+      filter: drop-shadow(0 6px 10px rgba(58, 45, 36, 0.14));
+      border-top-left-radius: 10px;
+      border-top-right-radius: 10px;
+    }
+
+    .envelope-card.opening .envelope-flap {
+      transform: rotateX(180deg);
+      z-index: 1;
+    }
+
+    .envelope-letter {
+      position: absolute;
+      left: 6%;
+      right: 6%;
+      top: 12%;
+      bottom: 12%;
+      background: #fffdf8;
+      border-radius: 6px;
+      border: 1px solid rgba(180, 152, 114, 0.32);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      z-index: 3;
+      opacity: 0;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.24);
+      transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.25s, opacity 0.3s ease 0.22s, z-index 0s linear 0.55s;
+    }
+
+    .envelope-card.opening .envelope-letter {
+      opacity: 1;
+      transform: translateY(-76%) scale(1.04);
+      z-index: 5;
+    }
+
+    .envelope-front-bottom {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(175deg, #f3ecdd 0%, #e6dbc5 100%);
+      clip-path: polygon(0 0, 50% 54%, 100% 0, 100% 100%, 0 100%);
+      border-radius: 10px;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .wax-seal {
+      position: absolute;
+      left: 50%;
+      top: 52%;
+      transform: translate(-50%, -50%);
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #b53a4e 0%, #7d1d30 62%, #52101e 100%);
+      box-shadow:
+        0 8px 20px rgba(74, 13, 27, 0.45),
+        inset 0 2px 5px rgba(255, 196, 204, 0.4),
+        inset 0 -3px 6px rgba(42, 6, 14, 0.6);
+      border: 2px solid rgba(255, 224, 178, 0.35);
+      z-index: 7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: #f8e5c0;
+      transition: transform 0.3s ease, opacity 0.45s ease, box-shadow 0.3s ease;
+    }
+
+    .wax-seal:hover {
+      transform: translate(-50%, -50%) scale(1.08);
+      box-shadow: 0 0 28px rgba(243, 198, 119, 0.55), 0 8px 20px rgba(74, 13, 27, 0.5);
+    }
+
+    .envelope-card.opening .wax-seal {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(1.35);
+      pointer-events: none;
+    }
+
+    #envelope-stage {
+      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease, filter 0.65s ease;
+    }
+
+    #envelope-overlay.letter-flying #envelope-stage {
+      transform: translateY(74px) scale(0.84);
+      opacity: 0.22;
+      filter: blur(1.8px);
+      pointer-events: none;
+    }
+
+    #envelope-overlay.letter-flying .envelope-letter {
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    @keyframes letterSpinFly {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 56px, 0) scale(0.28) rotate(-360deg);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+      }
+    }
+
+    #unfolded-letter-card {
+      position: absolute;
+      z-index: 20;
+      width: min(344px, 88vw);
+      max-height: min(460px, 68vh);
+      overflow-y: auto;
+      background: linear-gradient(165deg, #fffdf8 0%, #f6efe2 100%);
+      color: #2f251e;
+      border-radius: 14px;
+      padding: 14px 14px 12px 14px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(212, 180, 128, 0.45);
+      opacity: 0;
+      transform: translate3d(0, 56px, 0) scale(0.28) rotate(-360deg);
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    #envelope-overlay.letter-flying #unfolded-letter-card {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+      animation: letterSpinFly 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      pointer-events: auto;
+    }
+
+    .stationery-inner-frame {
+      border: 1px solid rgba(186, 152, 102, 0.38);
+      border-radius: 10px;
+      padding: 16px 16px 12px 16px;
+      background: rgba(255, 253, 248, 0.72);
+      overflow: hidden;
+    }
+
+    /* Bottom scroll body starts rolled up (0 height), then slowly unrolls downward */
+    #letter-scroll-body {
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      transform-origin: top center;
+      transform: scaleY(0.86);
+      transition: max-height 1.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.75s ease 0.15s, transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #envelope-overlay.letter-unrolled #letter-scroll-body {
+      max-height: 360px;
+      opacity: 1;
+      transform: scaleY(1);
+    }
+
+    /* Realistic curled paper cylinder at bottom edge of the scroll */
+    .paper-roll-curl {
+      margin-top: 10px;
+      height: 22px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #d7c5a7 0%, #fffcf5 32%, #f1e6d2 68%, #bfa987 100%);
+      box-shadow:
+        0 6px 14px rgba(58, 42, 26, 0.28),
+        inset 0 2px 3px rgba(255, 255, 255, 0.85),
+        inset 0 -3px 5px rgba(120, 92, 58, 0.32);
+      position: relative;
+      transition: height 1.15s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.9s ease 0.25s, margin-top 1.15s ease;
+    }
+
+    .paper-roll-curl::before,
+    .paper-roll-curl::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      width: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #9a8060 22%, #dfd1ba 65%, #f8f1e4 100%);
+    }
+    .paper-roll-curl::before { left: 4px; }
+    .paper-roll-curl::after { right: 4px; }
+
+    #envelope-overlay.letter-unrolled .paper-roll-curl {
+      height: 5px;
+      margin-top: 8px;
+      opacity: 0.28;
+    }
+
+    /* Polaroid Lightbox */
+    #photo-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(8, 5, 16, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    #photo-lightbox.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .polaroid-big {
+      background: linear-gradient(160deg, #fffdf9 0%, #f4efe4 100%);
+      color: #2b2420;
+      padding: 16px 16px 26px 16px;
+      border-radius: 6px;
+      width: min(370px, 88vw);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65);
+      transform: rotate(-1.5deg) scale(0.95);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #photo-lightbox.open .polaroid-big {
+      transform: rotate(-1.5deg) scale(1);
+    }
+
+    /* Custom Scrollbar */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 99px;
+    }
+
+    /* Vertical right hint */
+    .vertical-hint {
+      writing-mode: vertical-rl;
+      letter-spacing: 0.22em;
+    }
+
+    /* Toast */
+    #toast-box {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translate(-50%, -20px);
+      z-index: 80;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    #toast-box.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Subtle pulse */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+    .animate-float-slow {
+      animation: floatSlow 3.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Particle Canvas -->
+  <div id="canvas-container" aria-label="3D 星光粒子回憶畫布"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast-box" class="glass-pill px-4 py-2 rounded-full text-xs sm:text-sm text-amber-100 flex items-center gap-2">
+    <i data-lucide="sparkles" class="w-4 h-4 text-amber-300 shrink-0"></i>
+    <span id="toast-text">已完成</span>
+  </div>
+
+  <!-- Wax-Seal Envelope Opening Overlay -->
+  <div id="envelope-overlay">
+    <div id="envelope-stage" class="flex flex-col items-center gap-6">
+      <p class="text-[11px] sm:text-xs tracking-[0.28em] uppercase text-amber-200/80 text-center">
+        A LITTLE MAGIC, SEALED FOR YOU
+      </p>
+
+      <div id="envelope-card" class="envelope-card animate-float-slow">
+        <div class="envelope-flap"></div>
+        <div class="envelope-letter">
+          <span class="text-[10px] tracking-[0.25em] uppercase text-amber-700/70 mb-1">WITH LOVE &amp; STARDUST</span>
+          <h2 id="env-letter-title" class="font-serif-display italic text-2xl sm:text-3xl text-stone-800 leading-tight">
+            Happy Birthday, Yumi.
+          </h2>
+          <p id="env-letter-msg" class="font-serif-tc text-xs sm:text-sm text-stone-600 mt-2 line-clamp-3 leading-relaxed">
+            願你每一歲的光，都自由而明亮。
+          </p>
+        </div>
+        <div class="envelope-front-bottom"></div>
+
+        <!-- Address label on envelope front -->
+        <div class="absolute bottom-3.5 left-0 right-0 z-[5] text-center pointer-events-none px-4">
+          <p id="env-front-to" class="font-serif-display italic text-lg sm:text-xl text-stone-700 leading-tight">
+            For Yumi · 2026.11.29
+          </p>
+          <p id="env-front-from" class="text-[11px] tracking-widest text-stone-500 mt-0.5">
+            from 你的好朋友
+          </p>
+        </div>
+
+        <!-- Clickable Wax Seal -->
+        <button id="wax-seal-btn" type="button" class="wax-seal" aria-label="點擊火漆印開啟卡片">
+          <span id="wax-seal-icon" class="text-2xl leading-none">✦</span>
+        </button>
+      </div>
+
+      <button id="env-open-text-btn" type="button" class="text-xs tracking-[0.22em] text-amber-100/80 hover:text-amber-200 transition flex items-center gap-2 cursor-pointer">
+        <span>點擊火漆印</span>
+        <span class="opacity-40">·</span>
+        <span>OPEN YOUR LITTLE UNIVERSE</span>
+      </button>
+    </div>
+
+    <!-- Unfolded Enlarged Full-Text Letter Card (Spin-Fly + Bottom Scroll Unroll) -->
+    <div id="unfolded-letter-card" class="custom-scroll">
+      <div class="stationery-inner-frame text-center">
+        <p id="unfolded-date" class="text-[10px] tracking-[0.22em] uppercase text-amber-800/70">
+          WITH LOVE &amp; STARDUST · 2026.11.29
+        </p>
+        <h2 id="unfolded-title" class="font-serif-display italic text-2xl text-stone-800 mt-1.5 leading-snug">
+          Happy Birthday, Yumi.
+        </h2>
+
+        <!-- Bottom portion starts rolled up, then slowly unrolls downward -->
+        <div id="letter-scroll-body">
+          <p id="unfolded-subtitle" class="font-serif-display italic text-sm text-stone-500 mt-1">
+            May your wishes find their stars.
+          </p>
+          <div class="my-2.5 text-amber-700/45 text-[11px] tracking-[0.35em]">— ✦ —</div>
+          <p id="unfolded-msg" class="font-serif-tc text-[13px] text-stone-700 leading-6 whitespace-pre-line text-center px-1">
+            願你每一歲的光，都自由而明亮，
+            所有的溫柔與驚喜都如期而至。
+          </p>
+          <p id="unfolded-sender" class="font-serif-display italic text-sm text-amber-900/75 mt-3 text-right pr-1">
+            — From 你的好朋友
+          </p>
+
+          <div class="mt-4 pt-3 border-t border-amber-800/15 flex justify-center">
+            <button id="btn-enter-universe" type="button" class="px-5 py-2 rounded-full bg-gradient-to-r from-amber-700 to-rose-700 text-amber-50 text-xs tracking-[0.15em] font-medium hover:brightness-110 shadow-md transition flex items-center gap-1.5 cursor-pointer">
+              <span>進入星光宇宙</span>
+              <span>✦</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="paper-roll-curl" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <!-- Main HUD Overlay (iPhone-First Mobile Layout) -->
+  <div class="fixed inset-0 z-10 pointer-events-none flex justify-center">
+    <div class="w-full max-w-[430px] h-full flex flex-col justify-between px-4 pt-3.5 pb-4">
+
+      <!-- Top Bar (Single Compact iPhone Row) -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="pointer-events-auto flex items-center gap-1.5 min-w-0">
+          <div class="glass-pill px-2.5 py-1 rounded-full flex items-center gap-1.5 max-w-[130px]">
+            <span id="hud-theme-emoji" class="text-xs shrink-0">🎂</span>
+            <span id="hud-brand-name" class="text-[11px] tracking-[0.16em] uppercase font-medium text-amber-100 truncate">
+              YUMI
+            </span>
+          </div>
+          <span id="hud-zodiac-pill" class="hidden glass-pill px-2 py-1 rounded-full text-[10px] text-sky-200 shrink-0">
+            ♐ 射手座
+          </span>
+        </div>
+
+        <div class="pointer-events-auto flex items-center gap-1.5 shrink-0">
+          <button id="btn-music" type="button" class="glass-pill hover:bg-white/15 transition w-8 h-8 rounded-full flex items-center justify-center text-white/90 cursor-pointer" title="切換背景音樂">
+            <i id="icon-music" data-lucide="volume-x" class="w-3.5 h-3.5 text-amber-300"></i>
+            <span id="label-music" class="sr-only">音樂關閉</span>
+          </button>
+
+          <button id="btn-customize" type="button" class="glass-pill hover:bg-white/15 transition px-2.5 py-1.5 rounded-full text-[11px] flex items-center gap-1 text-amber-100 border-amber-300/30 cursor-pointer">
+            <i data-lucide="sliders-horizontal" class="w-3 h-3 text-amber-300"></i>
+            <span>自訂</span>
+          </button>
+
+          <button id="btn-share" type="button" class="px-3 py-1.5 rounded-full text-[11px] font-medium flex items-center gap-1 bg-gradient-to-r from-amber-300 to-rose-300 text-stone-900 hover:brightness-105 shadow-lg shadow-amber-500/20 transition cursor-pointer">
+            <i data-lucide="send" class="w-3 h-3"></i>
+            <span>傳給朋友</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Upper Editorial Greeting (Compact for iPhone) -->
+      <div class="flex-1 flex flex-col justify-start mt-2.5 min-h-0">
+        <div id="greeting-overlay" class="pointer-events-none transition-opacity duration-500 text-center px-2">
+          <p id="display-date" class="text-[10px] tracking-[0.24em] uppercase text-amber-200/80 mb-1">
+            2026.11.29
+          </p>
+          <h1 id="display-headline" class="font-serif-display italic text-[30px] leading-[1.08] text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.6)]">
+            Happy Birthday,<br /><span class="text-amber-200">Yumi.</span>
+          </h1>
+          <p id="display-subtitle" class="font-serif-display italic text-xs text-white/75 mt-1">
+            May your wishes find their stars.
+          </p>
+          <p id="display-message" class="font-serif-tc text-xs text-white/90 mt-1.5 leading-relaxed whitespace-pre-line drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)] line-clamp-2">
+            願你每一歲的光，都自由而明亮。
+          </p>
+          <p id="display-sender" class="text-[10px] tracking-[0.16em] text-amber-200/75 mt-1">
+            — From 你的好朋友
+          </p>
+        </div>
+      </div>
+
+      <!-- Bottom Controls (iPhone Compact Two-Row Stack) -->
+      <div class="flex flex-col items-center gap-2">
+        <!-- Main Interactive Capsule -->
+        <div class="pointer-events-auto glass-pill p-1 rounded-full flex items-center gap-1">
+          <button id="btn-gather" type="button" class="px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer bg-amber-300/90 text-stone-900">
+            聚集
+          </button>
+          <button id="btn-scatter" type="button" class="px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer text-white/80 hover:text-white">
+            散開
+          </button>
+          <div class="w-px h-4 bg-white/15 mx-0.5"></div>
+          <label for="quick-photo-input" class="px-3 py-1.5 rounded-full text-xs text-amber-100 hover:bg-white/10 transition flex items-center gap-1 cursor-pointer">
+            <i data-lucide="image-plus" class="w-3.5 h-3.5 text-amber-300"></i>
+            <span>加照片</span>
+          </label>
+          <input id="quick-photo-input" type="file" accept="image/*" multiple class="hidden" />
+        </div>
+
+        <!-- Secondary Row: Replay Envelope + Theme Switcher -->
+        <div class="w-full flex items-center justify-between gap-2">
+          <div class="pointer-events-auto flex items-center gap-1.5">
+            <button id="btn-replay-env" type="button" class="glass-pill hover:bg-white/15 transition px-2.5 py-1.5 rounded-full text-[11px] flex items-center gap-1 text-white/85 cursor-pointer">
+              <i data-lucide="mail-open" class="w-3 h-3 text-amber-300"></i>
+              <span>重播信封</span>
+            </button>
+            <span id="state-indicator" class="text-[9px] tracking-[0.16em] uppercase text-white/40">
+              FORMED · 100%
+            </span>
+          </div>
+
+          <div class="pointer-events-auto flex items-center gap-1 glass-pill px-2 py-1 rounded-full">
+            <button data-quick-theme="cake" type="button" class="quick-theme-btn w-7 h-7 rounded-full flex items-center justify-center text-sm transition cursor-pointer" title="生日蛋糕">🎂</button>
+            <button data-quick-theme="zodiac" type="button" class="quick-theme-btn w-7 h-7 rounded-full flex items-center justify-center text-sm transition cursor-pointer" title="星座星圖">✨</button>
+            <button data-quick-theme="valentine" type="button" class="quick-theme-btn w-7 h-7 rounded-full flex items-center justify-center text-sm transition cursor-pointer" title="情人節愛心">💖</button>
+            <button data-quick-theme="christmas" type="button" class="quick-theme-btn w-7 h-7 rounded-full flex items-center justify-center text-sm transition cursor-pointer" title="聖誕樹">🎄</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Polaroid Photo Lightbox -->
+  <div id="photo-lightbox" role="dialog" aria-modal="true" aria-label="回憶照片放大預覽">
+    <div class="relative flex flex-col items-center">
+      <button id="lightbox-close" type="button" class="absolute -top-11 right-0 w-9 h-9 rounded-full glass-pill text-white/90 hover:bg-white/20 flex items-center justify-center cursor-pointer" aria-label="關閉照片">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+
+      <div class="polaroid-big">
+        <div class="aspect-square w-full overflow-hidden rounded-sm bg-stone-900 relative">
+          <img id="lightbox-img" src="" alt="回憶照片" class="w-full h-full object-cover" />
+        </div>
+        <div class="pt-4 px-1 flex items-end justify-between gap-2">
+          <div>
+            <p id="lightbox-caption" class="font-serif-tc text-base text-stone-800 font-semibold leading-snug">
+              閃閃發光的瞬間
+            </p>
+            <p id="lightbox-date" class="font-serif-display italic text-sm text-stone-500 mt-0.5">
+              2026.11.29
+            </p>
+          </div>
+          <span id="lightbox-counter" class="text-xs text-stone-400 font-mono">1 / 6</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 mt-5">
+        <button id="lightbox-prev" type="button" class="glass-pill hover:bg-white/20 w-10 h-10 rounded-full flex items-center justify-center text-white cursor-pointer" aria-label="上一張">
+          <i data-lucide="chevron-left" class="w-5 h-5"></i>
+        </button>
+        <button id="lightbox-next" type="button" class="glass-pill hover:bg-white/20 w-10 h-10 rounded-full flex items-center justify-center text-white cursor-pointer" aria-label="下一張">
+          <i data-lucide="chevron-right" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customize Drawer (Right Slide-over) -->
+  <div id="customize-drawer" class="fixed inset-y-0 right-0 z-40 w-full max-w-[390px] glass-panel translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <i data-lucide="wand-2" class="w-4 h-4 text-amber-300"></i>
+        <h2 class="text-sm font-semibold tracking-wide text-white">自訂星光回憶卡片</h2>
+      </div>
+      <button id="btn-close-drawer" type="button" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white cursor-pointer" aria-label="關閉設定面板">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto custom-scroll p-5 space-y-5 text-xs">
+      <!-- Draft Save / Load Bar -->
+      <div class="p-3 rounded-xl bg-white/5 border border-amber-300/20 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium text-amber-200 flex items-center gap-1.5">
+            <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+            <span>草稿存檔（含名字、文字與照片）</span>
+          </span>
+          <span id="autosave-status" class="text-[10px] text-emerald-300/80">自動暫存中</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-copy-draft" type="button" class="py-1.5 px-2 rounded-lg bg-amber-300/20 hover:bg-amber-300/30 text-amber-100 border border-amber-300/30 text-[11px] font-medium flex items-center justify-center gap-1 transition cursor-pointer">
+            <i data-lucide="copy" class="w-3 h-3"></i>
+            <span>複製存檔碼</span>
+          </button>
+          <button id="btn-paste-draft" type="button" class="py-1.5 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/15 text-[11px] font-medium flex items-center justify-center gap-1 transition cursor-pointer">
+            <i data-lucide="clipboard-paste" class="w-3 h-3 text-amber-300"></i>
+            <span>貼上還原</span>
+          </button>
+          <button id="btn-save-draft" type="button" class="py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/15 text-white/80 border border-white/10 text-[11px] flex items-center justify-center gap-1 transition cursor-pointer">
+            <i data-lucide="save" class="w-3 h-3"></i>
+            <span>下載 .json</span>
+          </button>
+          <div class="flex gap-1">
+            <label for="input-load-draft" class="flex-1 py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/15 text-white/80 border border-white/10 text-[11px] flex items-center justify-center gap-1 transition cursor-pointer">
+              <i data-lucide="folder-open" class="w-3 h-3 text-amber-300"></i>
+              <span>讀檔</span>
+            </label>
+            <input id="input-load-draft" type="file" accept=".json,application/json" class="hidden" />
+            <button id="btn-reset-draft" type="button" class="py-1.5 px-2 rounded-lg bg-white/5 hover:bg-rose-500/20 text-white/60 hover:text-rose-200 border border-white/10 text-[11px] transition cursor-pointer" title="恢復預設空白卡片">
+              重設
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 1: Theme Type -->
+      <div>
+        <label class="block text-white/70 font-medium mb-2">1. 選擇 3D 粒子圖案類型</label>
+        <div class="grid grid-cols-2 gap-2">
+          <button data-theme-card="cake" type="button" class="theme-card-btn p-2.5 rounded-xl border text-left transition flex items-center gap-2.5 cursor-pointer">
+            <span class="text-xl">🎂</span>
+            <div>
+              <div class="font-medium text-white">生日蛋糕</div>
+              <div class="text-[10px] text-white/55">三層燭光派對</div>
+            </div>
+          </button>
+          <button data-theme-card="zodiac" type="button" class="theme-card-btn p-2.5 rounded-xl border text-left transition flex items-center gap-2.5 cursor-pointer">
+            <span class="text-xl">✨</span>
+            <div>
+              <div class="font-medium text-white">星座星圖</div>
+              <div class="text-[10px] text-white/55">12 星座連線星環</div>
+            </div>
+          </button>
+          <button data-theme-card="valentine" type="button" class="theme-card-btn p-2.5 rounded-xl border text-left transition flex items-center gap-2.5 cursor-pointer">
+            <span class="text-xl">💖</span>
+            <div>
+              <div class="font-medium text-white">情人節愛心</div>
+              <div class="text-[10px] text-white/55">立體星塵愛心</div>
+            </div>
+          </button>
+          <button data-theme-card="christmas" type="button" class="theme-card-btn p-2.5 rounded-xl border text-left transition flex items-center gap-2.5 cursor-pointer">
+            <span class="text-xl">🎄</span>
+            <div>
+              <div class="font-medium text-white">聖誕樹</div>
+              <div class="text-[10px] text-white/55">經典星頂聖誕樹</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Zodiac Sub-selector -->
+        <div id="zodiac-selector-wrap" class="hidden mt-3 p-3 rounded-xl bg-white/5 border border-sky-300/20">
+          <label class="block text-sky-200 font-medium mb-2">選擇星座圖案</label>
+          <div id="zodiac-grid" class="grid grid-cols-4 gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Section 2: Names & Text -->
+      <div class="space-y-3">
+        <label class="block text-white/70 font-medium">2. 輸入姓名與祝福文字</label>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <span class="block text-[11px] text-white/55 mb-1">收件人姓名</span>
+            <input id="input-recipient" type="text" maxlength="24" placeholder="例如：Yumi" class="w-full px-3 py-2 rounded-lg bg-white/10 border border-white/15 text-white placeholder-white/35 focus:outline-none focus:border-amber-300/70" />
+          </div>
+          <div>
+            <span class="block text-[11px] text-white/55 mb-1">你的署名</span>
+            <input id="input-sender" type="text" maxlength="24" placeholder="例如：你的好朋友" class="w-full px-3 py-2 rounded-lg bg-white/10 border border-white/15 text-white placeholder-white/35 focus:outline-none focus:border-amber-300/70" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <span class="block text-[11px] text-white/55 mb-1">紀念日期</span>
+            <input id="input-date" type="text" maxlength="24" placeholder="例如：2026.11.29" class="w-full px-3 py-2 rounded-lg bg-white/10 border border-white/15 text-white placeholder-white/35 focus:outline-none focus:border-amber-300/70" />
+          </div>
+          <div>
+            <span class="block text-[11px] text-white/55 mb-1">英文／主標題</span>
+            <input id="input-headline" type="text" maxlength="32" placeholder="Happy Birthday" class="w-full px-3 py-2 rounded-lg bg-white/10 border border-white/15 text-white placeholder-white/35 focus:outline-none focus:border-amber-300/70" />
+          </div>
+        </div>
+
+        <div>
+          <span class="block text-[11px] text-white/55 mb-1">副標題（選填）</span>
+          <input id="input-subtitle" type="text" maxlength="60" placeholder="May your wishes find their stars." class="w-full px-3 py-2 rounded-lg bg-white/10 border border-white/15 text-white placeholder-white/35 focus:outline-none focus:border-amber-300/70" />
+        </div>
+
+        <div>
+          <span class="block text-[11px] text-white/55 mb-1">祝福內文</span>
+          <textarea id="input-message" rows="3" maxlength="160" placeholder="寫下想對朋友說的話..." class="w-full px-3 py-2 rounded-lg bg-white/10 border border-white/15 text-white placeholder-white/35 focus:outline-none focus:border-amber-300/70 resize-none"></textarea>
+        </div>
+      </div>
+
+      <!-- Section 3: Polaroid Photos -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-white/70 font-medium">3. 拍立得回憶照片 (<span id="photo-count-badge">6</span>)</label>
+          <label for="drawer-photo-input" class="px-2.5 py-1 rounded-full bg-amber-300/20 hover:bg-amber-300/30 text-amber-200 border border-amber-300/30 cursor-pointer flex items-center gap-1 transition">
+            <i data-lucide="upload" class="w-3 h-3"></i>
+            <span>上傳照片</span>
+          </label>
+          <input id="drawer-photo-input" type="file" accept="image/*" multiple class="hidden" />
+        </div>
+        <p class="text-[11px] text-white/45 mb-2.5">可上傳自己的照片取代或新增到 3D 星河中，並編輯日期與小字。</p>
+        <div id="photo-manager-list" class="space-y-2"></div>
+      </div>
+    </div>
+
+    <div class="p-4 border-t border-white/10 flex items-center gap-2">
+      <button id="btn-preview-gift" type="button" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-medium transition cursor-pointer">
+        預覽信封開場
+      </button>
+      <button id="btn-drawer-share" type="button" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-300 to-rose-300 text-stone-900 text-xs font-semibold hover:brightness-105 transition cursor-pointer">
+        完成並傳給朋友
+      </button>
+    </div>
+  </div>
+
+  <!-- Share Modal -->
+  <div id="share-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-[385px] max-h-[88vh] overflow-y-auto custom-scroll p-5 relative">
+      <button id="btn-close-share" type="button" class="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white cursor-pointer" aria-label="關閉分享視窗">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+
+      <div class="flex items-center gap-2.5 mb-1">
+        <div class="w-8 h-8 rounded-full bg-amber-300/20 flex items-center justify-center text-amber-300">
+          <i data-lucide="gift" class="w-4 h-4"></i>
+        </div>
+        <h3 class="text-base font-semibold text-white">把卡片傳給朋友</h3>
+      </div>
+      <p class="text-xs text-white/60 mb-3.5">可直接發布到 GitHub 產生專屬網址，或匯出檔案分享：</p>
+
+      <div class="space-y-3">
+        <!-- Option 1: One-Click Publish to GitHub Pages (with photos!) -->
+        <div class="p-3.5 rounded-xl bg-gradient-to-br from-amber-300/15 to-rose-300/10 border border-amber-300/35 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-semibold text-amber-100 flex items-center gap-1.5">
+              <i data-lucide="globe" class="w-3.5 h-3.5 text-amber-300"></i>
+              <span>一鍵上傳 GitHub 產生分享網址</span>
+            </div>
+            <span class="px-1.5 py-0.5 rounded bg-amber-300/25 text-[10px] text-amber-200 shrink-0">含照片</span>
+          </div>
+          <p class="text-[11px] text-white/65 leading-relaxed">
+            自動將名字、祝福與所有照片打包上傳到你的 GitHub Pages，立刻產生朋友點了就能看的新網址。
+          </p>
+
+          <!-- GitHub Settings (auto-remembered in browser) -->
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+            <div>
+              <span class="block text-[10px] text-white/55 mb-0.5">GitHub 帳號</span>
+              <input id="gh-owner" type="text" placeholder="例如：yumi-wu" class="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white placeholder-white/30 focus:outline-none focus:border-amber-300/70" />
+            </div>
+            <div>
+              <span class="block text-[10px] text-white/55 mb-0.5">倉庫名稱 (Repo)</span>
+              <input id="gh-repo" type="text" placeholder="例如：starlight-card" class="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white placeholder-white/30 focus:outline-none focus:border-amber-300/70" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+            <div>
+              <span class="block text-[10px] text-white/55 mb-0.5">卡片檔名 (網址尾端)</span>
+              <input id="gh-slug" type="text" placeholder="例如：for-yumi" class="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white placeholder-white/30 focus:outline-none focus:border-amber-300/70" />
+            </div>
+            <div>
+              <span class="block text-[10px] text-white/55 mb-0.5">GitHub Token (PAT)</span>
+              <input id="gh-token" type="password" placeholder="github_pat_..." class="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-white placeholder-white/30 focus:outline-none focus:border-amber-300/70" />
+            </div>
+          </div>
+
+          <label class="flex items-center gap-2 text-[11px] text-white/75 cursor-pointer select-none">
+            <input id="gh-also-download" type="checkbox" class="accent-amber-300 rounded" checked />
+            <span>上傳時順便下載一份 .html 備份到本機</span>
+          </label>
+
+          <button id="btn-publish-github" type="button" class="w-full py-2.5 rounded-lg bg-gradient-to-r from-amber-300 to-rose-300 text-stone-900 text-xs font-semibold hover:brightness-105 transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
+            <span id="btn-publish-gh-label">上傳到 GitHub 並產生網址</span>
+          </button>
+
+          <!-- Published Result URL Box -->
+          <div id="gh-result-box" class="hidden p-2.5 rounded-lg bg-emerald-500/15 border border-emerald-300/35 space-y-1.5">
+            <div class="text-[11px] font-medium text-emerald-200 flex items-center gap-1">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+              <span>上傳成功！傳給朋友這個網址：</span>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="gh-result-url" type="text" readonly class="flex-1 px-2 py-1 rounded bg-black/45 border border-white/15 text-[11px] text-emerald-100 focus:outline-none" />
+              <button id="btn-copy-gh-url" type="button" class="px-2.5 py-1 rounded bg-emerald-300/25 hover:bg-emerald-300/40 text-emerald-100 text-[11px] font-medium shrink-0 cursor-pointer">
+                複製網址
+              </button>
+            </div>
+            <p class="text-[10px] text-white/55 leading-relaxed">
+              ⏳ 首次發布到 GitHub Pages 約需等候 30～60 秒生效；之後朋友打開就能直接拆信看照片。
+            </p>
+          </div>
+
+          <p id="gh-error-box" class="hidden text-[11px] text-rose-300 bg-rose-500/15 border border-rose-300/30 rounded-lg px-2.5 py-2 leading-relaxed"></p>
+
+          <details class="text-[10px] text-white/55 leading-relaxed">
+            <summary class="cursor-pointer text-amber-200/80 hover:text-amber-200">第一次設定 GitHub？點我看 30 秒教學</summary>
+            <div class="mt-1.5 space-y-1 pl-2 border-l border-white/15">
+              <p>1. 在 GitHub 建一個公開 Repo（例如 <code class="text-white/80">starlight-card</code>），並在 Settings → Pages 選擇 <code class="text-white/80">main</code> 分支開啟 Pages。</p>
+              <p>2. 到 GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens，建立新 Token，權限勾選該 Repo 的 <code class="text-white/80">Contents: Read and write</code>。</p>
+              <p>3. 將帳號、Repo 與 Token 貼進上方（僅儲存在你的瀏覽器裡，不會寫入分享給朋友的卡片中）。</p>
+            </div>
+          </details>
+        </div>
+
+        <!-- Option 2: Download / Copy HTML Offline -->
+        <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-2">
+          <div class="text-xs font-semibold text-white">離線匯出互動網頁卡片 (.html)</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btn-export-html" type="button" class="py-2 px-2 rounded-lg bg-white/10 hover:bg-white/15 text-white text-[11px] font-medium transition flex items-center justify-center gap-1 cursor-pointer">
+              <i data-lucide="download" class="w-3.5 h-3.5 text-amber-300"></i>
+              <span>下載 .html</span>
+            </button>
+            <button id="btn-copy-html" type="button" class="py-2 px-2 rounded-lg bg-white/10 hover:bg-white/15 text-amber-100 text-[11px] font-medium transition flex items-center justify-center gap-1 cursor-pointer">
+              <i data-lucide="code" class="w-3.5 h-3.5 text-amber-300"></i>
+              <span>複製 HTML 碼</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Option 3: Save Postcard Screenshot PNG -->
+        <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-semibold text-white">儲存星光明信片 (.png)</div>
+            <div class="text-[10px] text-white/55">合成 3D 畫面與祝福語圖片</div>
+          </div>
+          <button id="btn-export-png" type="button" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-white text-[11px] font-medium transition flex items-center gap-1 shrink-0 cursor-pointer">
+            <i data-lucide="camera" class="w-3.5 h-3.5 text-amber-300"></i>
+            <span>存圖</span>
+          </button>
+        </div>
+
+        <!-- Option 4: Copy Config Link -->
+        <div class="p-3.5 rounded-xl bg-white/5 border border-white/10">
+          <div class="text-xs font-semibold text-white mb-1">純文字設定參數連結（不含上傳照片）</div>
+          <div class="flex gap-1.5">
+            <input id="share-link-input" type="text" readonly class="flex-1 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/10 text-[11px] text-white/75 focus:outline-none" />
+            <button id="btn-copy-link" type="button" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition shrink-0 cursor-pointer">
+              複製
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paste / Copy Draft Modal -->
+  <div id="text-transfer-modal" class="fixed inset-0 z-[60] bg-black/75 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-[370px] p-5 relative">
+      <button id="btn-close-transfer" type="button" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white cursor-pointer" aria-label="關閉">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <h3 id="transfer-title" class="text-sm font-semibold text-white mb-1">貼上存檔碼還原</h3>
+      <p id="transfer-desc" class="text-[11px] text-white/60 mb-3">貼上先前複製的存檔文字，按下套用即可還原名字、祝福語與照片。</p>
+      <textarea id="transfer-textarea" rows="6" placeholder="在此貼上存檔文字..." class="w-full p-2.5 rounded-xl bg-black/45 border border-white/15 text-[11px] text-amber-100 font-mono focus:outline-none focus:border-amber-300/60 resize-none custom-scroll"></textarea>
+      <div class="mt-3 flex gap-2">
+        <button id="btn-transfer-action" type="button" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-amber-300 to-rose-300 text-stone-900 text-xs font-semibold hover:brightness-105 transition cursor-pointer">
+          套用還原
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*__EMBEDDED_CONFIG_START__*/
+    const EMBEDDED_CONFIG = null;
+    /*__EMBEDDED_CONFIG_END__*/
+
+    // =========================================================================
+    // 1. THEME DEFINITIONS & 12 ZODIAC CONSTELLATION DATA
+    // =========================================================================
+    const THEMES = {
+      cake: {
+        id: 'cake',
+        name: '生日蛋糕',
+        emoji: '🎂',
+        waxIcon: '✦',
+        bgTop: '#13081f',
+        bgBottom: '#29123a',
+        defaultHeadline: 'Happy Birthday',
+        defaultSubtitle: 'May your wishes find their stars.',
+        defaultMessage: '願你每一歲的光，都自由而明亮，\n所有的溫柔與驚喜都如期而至。',
+        palette: [0xffd89b, 0xff9ebc, 0xf6c3ff, 0xfff5e4, 0xffb347],
+        musicScale: [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5]
+      },
+      zodiac: {
+        id: 'zodiac',
+        name: '星座星圖',
+        emoji: '✨',
+        waxIcon: '✦',
+        bgTop: '#050b1d',
+        bgBottom: '#101f44',
+        defaultHeadline: 'Written in the Stars',
+        defaultSubtitle: 'Every constellation shines a little brighter for you.',
+        defaultMessage: '星河萬頃，願你的星座永遠為你指引方向，\n閃耀著獨一無二的光芒。',
+        palette: [0x7dd3fc, 0xe0f2fe, 0xfde68a, 0xa5b4fc, 0xffffff],
+        musicScale: [440.0, 493.88, 554.37, 659.25, 739.99, 880.0]
+      },
+      valentine: {
+        id: 'valentine',
+        name: '情人節愛心',
+        emoji: '💖',
+        waxIcon: '♥',
+        bgTop: '#1a0614',
+        bgBottom: '#3b0e28',
+        defaultHeadline: 'With All My Heart',
+        defaultSubtitle: 'In every universe, my favorite story is you.',
+        defaultMessage: '遇見你之後，連銀河都變得溫柔，\n願往後的每個季節都有你相伴。',
+        palette: [0xff5c8a, 0xff99b8, 0xffd1dc, 0xffd89b, 0xfff0f5],
+        musicScale: [392.0, 440.0, 493.88, 587.33, 659.25, 783.99]
+      },
+      christmas: {
+        id: 'christmas',
+        name: '聖誕樹',
+        emoji: '🎄',
+        waxIcon: '❄',
+        bgTop: '#0a0818',
+        bgBottom: '#1d1233',
+        defaultHeadline: 'Merry Christmas',
+        defaultSubtitle: 'Warm lights, gentle snow, and timeless memories.',
+        defaultMessage: '冬夜裡最暖的星光都在這棵樹上，\n祝你聖誕快樂，歲歲平安喜樂。',
+        palette: [0x74e3a7, 0xffd770, 0xf5a3ff, 0xffffff, 0xff6b8b],
+        musicScale: [523.25, 587.33, 659.25, 783.99, 987.77, 1046.5]
+      }
+    };
+
+    const ZODIACS = [
+      { id: 'aries', name: '牡羊座', symbol: '♈', stars: [[-1.9, 0.8], [-0.5, 0.45], [0.85, -0.05], [1.45, -0.75]], edges: [[0,1],[1,2],[2,3]] },
+      { id: 'taurus', name: '金牛座', symbol: '♉', stars: [[-2.0, 1.3], [-0.7, 0.6], [0.0, 0.1], [-0.3, -0.4], [0.6, -0.5], [1.7, -1.1], [1.4, 0.9]], edges: [[0,1],[1,2],[2,3],[3,4],[4,2],[2,6],[4,5]] },
+      { id: 'gemini', name: '雙子座', symbol: '♊', stars: [[-1.1, 1.8], [0.9, 1.6], [-1.3, 0.5], [0.7, 0.3], [-1.5, -1.1], [-0.4, -1.5], [0.9, -1.3], [1.6, -0.6]], edges: [[0,1],[0,2],[2,4],[4,5],[1,3],[3,6],[3,7],[2,3]] },
+      { id: 'cancer', name: '巨蟹座', symbol: '♋', stars: [[0.0, 1.7], [-0.1, 0.3], [-1.4, -1.2], [1.3, -1.0], [-0.8, 0.9]], edges: [[0,1],[1,2],[1,3],[0,4]] },
+      { id: 'leo', name: '獅子座', symbol: '♌', stars: [[-1.6, 1.4], [-1.0, 1.8], [-0.4, 1.3], [-0.7, 0.5], [-1.3, 0.1], [-0.9, -0.9], [0.7, -0.5], [1.9, -1.0], [0.9, 0.5]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,3]] },
+      { id: 'virgo', name: '處女座', symbol: '♍', stars: [[-1.9, 1.2], [-0.8, 0.6], [-0.2, 1.5], [0.2, 0.1], [1.5, 0.4], [0.7, -1.0], [-0.9, -0.8], [-1.8, -1.4]], edges: [[0,1],[1,2],[1,3],[3,4],[3,5],[5,6],[6,1],[6,7]] },
+      { id: 'libra', name: '天秤座', symbol: '♎', stars: [[0.0, 1.6], [-1.5, 0.2], [1.4, 0.3], [-0.9, -1.3], [0.9, -1.2]], edges: [[0,1],[0,2],[1,2],[1,3],[2,4]] },
+      { id: 'scorpio', name: '天蠍座', symbol: '♏', stars: [[-1.7, 1.4], [-1.4, 0.6], [-1.7, -0.1], [-0.6, 0.5], [0.1, 0.0], [0.5, -0.8], [0.8, -1.6], [1.5, -1.5], [1.8, -0.9]], edges: [[0,3],[1,3],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8]] },
+      { id: 'sagittarius', name: '射手座', symbol: '♐', stars: [[-1.5, 0.4], [-0.6, 1.3], [0.2, 0.7], [1.4, 1.1], [1.2, -0.2], [0.2, -0.9], [-0.9, -0.6], [-1.8, -1.1]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0],[2,6],[2,4],[6,7]] },
+      { id: 'capricorn', name: '摩羯座', symbol: '♑', stars: [[-1.8, 1.1], [-0.5, 0.4], [0.9, 0.7], [1.8, 1.2], [1.1, -0.5], [0.0, -1.3], [-1.1, -0.3]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0]] },
+      { id: 'aquarius', name: '水瓶座', symbol: '♒', stars: [[-1.9, 0.9], [-0.9, 1.3], [-0.2, 0.6], [0.7, 1.1], [1.6, 0.4], [0.6, -0.4], [-0.4, -0.9], [0.4, -1.5], [-1.3, -1.3]], edges: [[0,1],[1,2],[2,3],[3,4],[2,5],[5,6],[6,7],[6,8]] },
+      { id: 'pisces', name: '雙魚座', symbol: '♓', stars: [[-1.9, 1.1], [-1.5, 1.5], [-1.1, 1.0], [-1.5, 0.6], [-0.6, -0.2], [0.3, -1.3], [1.1, -0.4], [1.6, 0.6], [1.9, 1.2]], edges: [[0,1],[1,2],[2,3],[3,0],[2,4],[4,5],[5,6],[6,7],[7,8]] }
+    ];
+
+    // =========================================================================
+    // 2. PROCEDURAL DEFAULT POLAROID ARTWORK GENERATOR
+    // =========================================================================
+    function createArtPhotoDataUrl(preset) {
+      const c = document.createElement('canvas');
+      c.width = 480;
+      c.height = 480;
+      const ctx = c.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 480, 480);
+      grad.addColorStop(0, preset.c1);
+      grad.addColorStop(0.55, preset.c2);
+      grad.addColorStop(1, preset.c3);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 480, 480);
+
+      // Soft glowing bokeh circles
+      for (let i = 0; i < 18; i++) {
+        const x = ((i * 97 + preset.seed * 31) % 440) + 20;
+        const y = ((i * 131 + preset.seed * 17) % 420) + 20;
+        const r = 16 + ((i * 19) % 48);
+        const rg = ctx.createRadialGradient(x, y, 2, x, y, r);
+        rg.addColorStop(0, 'rgba(255,255,255,0.45)');
+        rg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Subtle horizon silhouette
+      ctx.fillStyle = 'rgba(15, 10, 30, 0.32)';
+      ctx.beginPath();
+      ctx.moveTo(0, 370);
+      ctx.quadraticCurveTo(130, 315, 250, 355);
+      ctx.quadraticCurveTo(370, 395, 480, 330);
+      ctx.lineTo(480, 480);
+      ctx.lineTo(0, 480);
+      ctx.closePath();
+      ctx.fill();
+
+      // Center luminous motif
+      ctx.save();
+      ctx.translate(240, 220);
+      ctx.shadowColor = 'rgba(255, 240, 200, 0.85)';
+      ctx.shadowBlur = 28;
+      ctx.font = '88px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.fillText(preset.icon, 0, 0);
+      ctx.restore();
+
+      // Tiny stars
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      for (let i = 0; i < 36; i++) {
+        const sx = (i * 73 + preset.seed * 53) % 460 + 10;
+        const sy = (i * 41 + preset.seed * 29) % 300 + 10;
+        const sr = (i % 3 === 0) ? 2.2 : 1.1;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      return c.toDataURL('image/jpeg', 0.86);
+    }
+
+    const PHOTO_BLESSINGS = [
+      '願你永遠自由明亮',
+      '天天開心，萬事順心',
+      '所願皆成，喜樂常伴',
+      '被溫柔與幸運包圍',
+      '每一天都閃閃發光',
+      '平安順遂，笑口常開',
+      '所有美好如期而至',
+      '歲歲年年，溫暖相伴',
+      '願你眼中總有星光',
+      '心想事成，幸福常在'
+    ];
+
+    const DEFAULT_ART_PRESETS = [
+      { id: 'p1', date: '2026.11.29', caption: PHOTO_BLESSINGS[0], c1: '#1e1b4b', c2: '#581c87', c3: '#f59e0b', icon: '✦', seed: 1 },
+      { id: 'p2', date: '2026.08.14', caption: PHOTO_BLESSINGS[1], c1: '#4c1d95', c2: '#db2777', c3: '#fb923c', icon: '☾', seed: 2 },
+      { id: 'p3', date: '2026.05.20', caption: PHOTO_BLESSINGS[2], c1: '#831843', c2: '#e11d48', c3: '#fda4af', icon: '♥', seed: 3 },
+      { id: 'p4', date: '2026.03.18', caption: PHOTO_BLESSINGS[3], c1: '#312e81', c2: '#a855f7', c3: '#fbcfe8', icon: '❀', seed: 4 },
+      { id: 'p5', date: '2025.12.25', caption: PHOTO_BLESSINGS[4], c1: '#064e3b', c2: '#1e3a8a', c3: '#fcd34d', icon: '❄', seed: 5 },
+      { id: 'p6', date: '2025.10.02', caption: PHOTO_BLESSINGS[5], c1: '#0f172a', c2: '#0284c7', c3: '#fde68a', icon: '✧', seed: 6 }
+    ];
+
+    // =========================================================================
+    // 3. APP STATE & INITIALIZATION (SUPPORTS EMBEDDED & URL HASH CONFIG)
+    // =========================================================================
+    function createDefaultPhotos() {
+      return DEFAULT_ART_PRESETS.map(p => ({
+        id: p.id,
+        date: p.date,
+        caption: p.caption,
+        src: createArtPhotoDataUrl(p),
+        isDefault: true
+      }));
+    }
+
+    const state = {
+      theme: 'cake',
+      zodiacId: 'sagittarius',
+      recipient: 'Yumi',
+      sender: '你的好朋友',
+      date: '2026.11.29',
+      headline: THEMES.cake.defaultHeadline,
+      subtitle: THEMES.cake.defaultSubtitle,
+      message: THEMES.cake.defaultMessage,
+      isScattered: false,
+      musicPlaying: false,
+      giftMode: false,
+      photos: createDefaultPhotos(),
+      activeLightboxIndex: -1
+    };
+
+    function parseSharedHash() {
+      try {
+        const hash = window.location.hash || '';
+        if (!hash.startsWith('#card=')) return null;
+        const encoded = hash.slice(6);
+        const jsonStr = decodeURIComponent(escape(atob(encoded)));
+        return JSON.parse(jsonStr);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function applyConfigObject(cfg) {
+      if (!cfg || typeof cfg !== 'object') return;
+      if (cfg.theme && THEMES[cfg.theme]) state.theme = cfg.theme;
+      if (cfg.zodiacId && ZODIACS.some(z => z.id === cfg.zodiacId)) state.zodiacId = cfg.zodiacId;
+      if (typeof cfg.recipient === 'string') state.recipient = cfg.recipient;
+      if (typeof cfg.sender === 'string') state.sender = cfg.sender;
+      if (typeof cfg.date === 'string') state.date = cfg.date;
+      if (typeof cfg.headline === 'string') state.headline = cfg.headline;
+      if (typeof cfg.subtitle === 'string') state.subtitle = cfg.subtitle;
+      if (typeof cfg.message === 'string') state.message = cfg.message;
+      if (Array.isArray(cfg.photos) && cfg.photos.length > 0) state.photos = cfg.photos;
+      if (cfg.giftMode) state.giftMode = true;
+    }
+
+    const DRAFT_STORAGE_KEY = 'starlight_memory_card_draft_v1';
+
+    function getSerializableDraft() {
+      return {
+        theme: state.theme,
+        zodiacId: state.zodiacId,
+        recipient: state.recipient,
+        sender: state.sender,
+        date: state.date,
+        headline: state.headline,
+        subtitle: state.subtitle,
+        message: state.message,
+        photos: state.photos
+      };
+    }
+
+    function autoSaveDraft() {
+      if (EMBEDDED_CONFIG) return;
+      try {
+        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(getSerializableDraft()));
+        const el = document.getElementById('autosave-status');
+        if (el) el.textContent = '已自動暫存';
+      } catch (e) {
+        const el = document.getElementById('autosave-status');
+        if (el) el.textContent = '請使用下載存檔';
+      }
+    }
+
+    function loadAutoSavedDraft() {
+      try {
+        const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        applyConfigObject(parsed);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function exportDraftJson() {
+      const blob = new Blob([JSON.stringify(getSerializableDraft(), null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeName = (state.recipient || 'card').replace(/[^\w\u4e00-\u9fff-]/g, '');
+      a.href = url;
+      a.download = `starlight-draft-${safeName || 'backup'}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('已下載設定存檔 (.json)，之後可一鍵讀取還原');
+    }
+
+    function importDraftJson(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          applyConfigObject(parsed);
+          generateShapeTargets(state.theme, state.zodiacId);
+          rebuildPolaroidMeshes();
+          syncAllUI();
+          autoSaveDraft();
+          showToast('已成功還原存檔（名字、文字與照片）');
+        } catch (e) {
+          showToast('存檔格式不正確，請選擇 .json 設定檔');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetDraftToDefault() {
+      try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch (e) {}
+      state.theme = 'cake';
+      state.zodiacId = 'sagittarius';
+      state.recipient = 'Yumi';
+      state.sender = '你的好朋友';
+      state.date = '2026.11.29';
+      state.headline = THEMES.cake.defaultHeadline;
+      state.subtitle = THEMES.cake.defaultSubtitle;
+      state.message = THEMES.cake.defaultMessage;
+      state.photos = createDefaultPhotos();
+      generateShapeTargets(state.theme, state.zodiacId);
+      rebuildPolaroidMeshes();
+      syncAllUI();
+      showToast('已恢復為預設卡片範本');
+    }
+
+    if (EMBEDDED_CONFIG) {
+      applyConfigObject(EMBEDDED_CONFIG);
+    } else {
+      const hashCfg = parseSharedHash();
+      if (hashCfg) {
+        applyConfigObject(hashCfg);
+        state.giftMode = true;
+      } else {
+        loadAutoSavedDraft();
+      }
+    }
+
+    // =========================================================================
+    // 4. WEB AUDIO API AMBIENT MUSIC BOX
+    // =========================================================================
+    const MELODIES = {
+      // Happy Birthday to You (G major music box, [freq, beats, bassFreq])
+      cake: {
+        tempoMs: 420,
+        notes: [
+          [587.33, 0.75, 0], [587.33, 0.25, 0], [659.25, 1.0, 196.00], [587.33, 1.0, 0], [783.99, 1.0, 293.66], [739.99, 2.0, 293.66],
+          [587.33, 0.75, 0], [587.33, 0.25, 0], [659.25, 1.0, 293.66], [587.33, 1.0, 0], [880.00, 1.0, 293.66], [783.99, 2.0, 196.00],
+          [587.33, 0.75, 0], [587.33, 0.25, 0], [1174.66, 1.0, 196.00], [987.77, 1.0, 246.94], [783.99, 1.0, 261.63], [739.99, 1.0, 0], [659.25, 1.8, 261.63],
+          [1046.50, 0.75, 0], [1046.50, 0.25, 0], [987.77, 1.0, 196.00], [783.99, 1.0, 293.66], [880.00, 1.0, 293.66], [783.99, 2.6, 196.00],
+          [0, 1.0, 0]
+        ]
+      },
+      // Twinkle Twinkle Little Star (C major music box)
+      zodiac: {
+        tempoMs: 440,
+        notes: [
+          [523.25, 1, 261.63], [523.25, 1, 0], [783.99, 1, 261.63], [783.99, 1, 0], [880.00, 1, 349.23], [880.00, 1, 0], [783.99, 2, 261.63],
+          [698.46, 1, 349.23], [698.46, 1, 0], [659.25, 1, 261.63], [659.25, 1, 0], [587.33, 1, 196.00], [587.33, 1, 0], [523.25, 2, 261.63],
+          [0, 1, 0]
+        ]
+      },
+      // Romantic Music-Box Waltz
+      valentine: {
+        tempoMs: 430,
+        notes: [
+          [659.25, 1.5, 261.63], [783.99, 0.5, 0], [987.77, 1.0, 329.63], [880.00, 1.5, 220.00], [783.99, 0.5, 0], [659.25, 1.0, 0],
+          [587.33, 1.5, 196.00], [659.25, 0.5, 0], [783.99, 1.0, 293.66], [659.25, 2.5, 261.63],
+          [0, 0.8, 0]
+        ]
+      },
+      // Jingle Bells (C major music box)
+      christmas: {
+        tempoMs: 340,
+        notes: [
+          [659.25, 1, 261.63], [659.25, 1, 0], [659.25, 2, 261.63],
+          [659.25, 1, 261.63], [659.25, 1, 0], [659.25, 2, 261.63],
+          [659.25, 1, 261.63], [783.99, 1, 0], [523.25, 1.5, 261.63], [587.33, 0.5, 0], [659.25, 3, 261.63], [0, 1, 0],
+          [698.46, 1, 349.23], [698.46, 1, 0], [698.46, 1.5, 349.23], [698.46, 0.5, 0],
+          [698.46, 1, 261.63], [659.25, 1, 0], [659.25, 1, 261.63], [659.25, 0.5, 0], [659.25, 0.5, 0],
+          [659.25, 1, 196.00], [587.33, 1, 0], [587.33, 1, 196.00], [659.25, 1, 0], [587.33, 2, 196.00], [783.99, 2, 196.00],
+          [0, 1, 0]
+        ]
+      }
+    };
+
+    const MusicEngine = {
+      ctx: null,
+      timer: null,
+      step: 0,
+      lastTheme: null,
+      start() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+          }
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          this.stopTimer();
+          this.step = 0;
+          this.lastTheme = state.theme;
+          state.musicPlaying = true;
+          updateMusicButtonUI();
+          this.scheduleNext();
+        } catch (e) {
+          showToast('此瀏覽器不支援音效播放');
+        }
+      },
+      playTone(freq, durSec, volume) {
+        if (!this.ctx || !freq) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const overtone = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const overGain = this.ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(freq * 2, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + durSec);
+
+        overGain.gain.setValueAtTime(0.14, now);
+        osc.connect(gain);
+        overtone.connect(overGain);
+        overGain.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        overtone.start(now);
+        osc.stop(now + durSec + 0.05);
+        overtone.stop(now + durSec + 0.05);
+      },
+      scheduleNext() {
+        if (!state.musicPlaying || !this.ctx) return;
+        if (this.lastTheme !== state.theme) {
+          this.lastTheme = state.theme;
+          this.step = 0;
+        }
+        const song = MELODIES[state.theme] || MELODIES.cake;
+        const [freq, beats, bass] = song.notes[this.step % song.notes.length];
+        this.step = (this.step + 1) % song.notes.length;
+
+        const ms = beats * song.tempoMs;
+        if (freq > 0) this.playTone(freq, Math.max(0.65, (ms / 1000) * 1.45), 0.09);
+        if (bass > 0) this.playTone(bass, Math.max(1.1, (ms / 1000) * 1.8), 0.045);
+
+        this.timer = setTimeout(() => this.scheduleNext(), ms);
+      },
+      stopTimer() {
+        if (this.timer) {
+          clearTimeout(this.timer);
+          this.timer = null;
+        }
+      },
+      stop() {
+        this.stopTimer();
+        state.musicPlaying = false;
+        updateMusicButtonUI();
+      },
+      toggle() {
+        if (state.musicPlaying) this.stop();
+        else this.start();
+      }
+    };
+
+    // =========================================================================
+    // 5. THREE.JS 3D PARTICLE UNIVERSE & POLAROID GALLERY
+    // =========================================================================
+    const PARTICLE_COUNT = 5800;
+    const BG_STAR_COUNT = 850;
+
+    let scene, camera, renderer, rootGroup;
+    let particleSystem, particlePositions, particleColors;
+    let targetFormed = new Float32Array(PARTICLE_COUNT * 3);
+    let targetScatter = new Float32Array(PARTICLE_COUNT * 3);
+    let targetColors = new Float32Array(PARTICLE_COUNT * 3);
+    let particleMeta = new Float32Array(PARTICLE_COUNT * 2); // [flameHeightFactor, candlePhase]
+    let zodiacLines = null;
+    let bgStars = null;
+
+    let polaroidMeshes = [];
+    let raycaster = new THREE.Raycaster();
+    let pointer = new THREE.Vector2();
+
+    // Orbit state
+    let rotY = 0.0;
+    let rotX = 0.12;
+    let targetRotY = 0.0;
+    let targetRotX = 0.12;
+    let camDist = 15.5;
+    let targetCamDist = 15.5;
+    let autoMotionStartAt = performance.now() + 3000;
+    let morphProgress = 0; // 0 = formed, 1 = scattered
+    let isDragging = false;
+    let dragStartX = 0, dragStartY = 0;
+    let pointerTravel = 0;
+    let animFrameId = null;
+
+    function createGlowTexture() {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.28, 'rgba(255,255,255,0.85)');
+      g.addColorStop(0.65, 'rgba(255,255,255,0.22)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function generateScatterTargets() {
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const u = Math.random();
+        const v = Math.random();
+        const theta = u * 2.0 * Math.PI;
+        const phi = Math.acos(2.0 * v - 1.0);
+        const r = 3.6 + Math.pow(Math.random(), 0.7) * 5.8;
+        targetScatter[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        targetScatter[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta) * 0.78;
+        targetScatter[i * 3 + 2] = r * Math.cos(phi);
+      }
+    }
+
+    function generateShapeTargets(themeKey, zodiacId) {
+      const palette = THEMES[themeKey].palette.map(hex => new THREE.Color(hex));
+      const tmpColor = new THREE.Color();
+      particleMeta.fill(0);
+
+      if (themeKey === 'cake') {
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          let x = 0, y = 0, z = 0;
+          const rnd = i / PARTICLE_COUNT;
+
+          if (rnd < 0.22) {
+            // Bottom tier body
+            const a = Math.random() * Math.PI * 2;
+            const onTop = Math.random() < 0.22;
+            const r = onTop ? Math.sqrt(Math.random()) * 2.28 : 2.24 + (Math.random() - 0.5) * 0.12;
+            y = onTop ? -0.75 : -2.1 + Math.random() * 1.35;
+            x = Math.cos(a) * r;
+            z = Math.sin(a) * r;
+            tmpColor.copy(onTop ? palette[3] : palette[i % 2 === 0 ? 1 : 0]);
+          } else if (rnd < 0.39) {
+            // Middle tier body
+            const a = Math.random() * Math.PI * 2;
+            const onTop = Math.random() < 0.24;
+            const r = onTop ? Math.sqrt(Math.random()) * 1.66 : 1.64 + (Math.random() - 0.5) * 0.1;
+            y = onTop ? 0.38 : -0.75 + Math.random() * 1.13;
+            x = Math.cos(a) * r;
+            z = Math.sin(a) * r;
+            tmpColor.copy(onTop ? palette[0] : palette[2]);
+          } else if (rnd < 0.50) {
+            // Top tier body
+            const a = Math.random() * Math.PI * 2;
+            const onTop = Math.random() < 0.28;
+            const r = onTop ? Math.sqrt(Math.random()) * 1.08 : 1.05 + (Math.random() - 0.5) * 0.08;
+            y = onTop ? 1.25 : 0.38 + Math.random() * 0.87;
+            x = Math.cos(a) * r;
+            z = Math.sin(a) * r;
+            tmpColor.copy(onTop ? palette[3] : palette[1]);
+          } else if (rnd < 0.60) {
+            // Cake Body Decorations: Frosting drips, pearl swags, cream dollops & ruby berries
+            const decType = i % 4;
+            const a = Math.random() * Math.PI * 2;
+            if (decType === 0) {
+              // Scalloped cream piping & drips along tier rims
+              const tier = i % 3;
+              const tr = tier === 0 ? 2.31 : (tier === 1 ? 1.71 : 1.11);
+              const ty = tier === 0 ? -0.76 : (tier === 1 ? 0.37 : 1.24);
+              const drip = Math.pow(Math.abs(Math.sin(a * (tier === 0 ? 9 : 7))), 1.4) * 0.28;
+              x = Math.cos(a) * tr;
+              z = Math.sin(a) * tr;
+              y = ty - drip * Math.random();
+              tmpColor.setHex(0xfff9f0);
+            } else if (decType === 1) {
+              // Golden pearl festoon garland swags on bottom & middle tiers
+              const isBottom = (i % 2 === 0);
+              const tr = isBottom ? 2.30 : 1.70;
+              const baseY = isBottom ? -1.35 : -0.18;
+              const sag = Math.abs(Math.sin(a * (isBottom ? 5 : 4))) * 0.34;
+              x = Math.cos(a) * tr;
+              z = Math.sin(a) * tr;
+              y = baseY - sag + (Math.random() - 0.5) * 0.05;
+              tmpColor.setHex(0xffe082);
+            } else if (decType === 2) {
+              // Ruby berry jewels & cream swirls sitting on tier ledges
+              const isMidLedge = (i % 2 === 0);
+              const count = isMidLedge ? 10 : 8;
+              const slot = i % count;
+              const ba = (slot / count) * Math.PI * 2;
+              const br = isMidLedge ? 1.98 : 1.38;
+              const by = isMidLedge ? -0.68 : 0.45;
+              const u = Math.random() * Math.PI * 2;
+              const v = Math.random() * Math.PI;
+              const jr = 0.11 * Math.cbrt(Math.random());
+              x = Math.cos(ba) * br + Math.sin(v) * Math.cos(u) * jr;
+              y = by + Math.cos(v) * jr;
+              z = Math.sin(ba) * br + Math.sin(v) * Math.sin(u) * jr;
+              tmpColor.setHex(slot % 2 === 0 ? 0xff4d7d : 0xfff5e4);
+            } else {
+              // Thick satin ribbon band wrapping middle tier into the front bow
+              const tr = 1.70;
+              x = Math.cos(a) * tr;
+              z = Math.sin(a) * tr;
+              y = -0.18 + (Math.random() - 0.5) * 0.26;
+              tmpColor.setHex(Math.random() < 0.25 ? 0xffdf91 : 0xff4d88);
+            }
+          } else if (rnd < 0.90) {
+            // Compact, Ultra-Dense Sculpted 3D Ribbon Bow on the Front (+Z) of the Middle Tier
+            const part = (i % 12);
+            const bowY = -0.16;
+            const bowZ = 1.76;
+            if (part <= 1) {
+              // Compact, ultra-dense center knot
+              const u = Math.random() * Math.PI * 2;
+              const v = Math.random() * Math.PI;
+              const kr = 0.21 * Math.pow(Math.random(), 0.4);
+              x = Math.sin(v) * Math.cos(u) * kr * 1.15;
+              y = bowY + Math.cos(v) * kr * 0.94;
+              z = bowZ + 0.10 + Math.sin(v) * Math.sin(u) * kr * 0.68;
+              tmpColor.setHex(Math.random() < 0.28 ? 0xffe2a3 : 0xff3575);
+            } else if (part <= 8) {
+              // Compact, ultra-dense volumetric left & right ribbon loops
+              const side = (part % 2 === 0) ? 1 : -1;
+              const u = Math.random() * Math.PI;
+              const loopSpan = Math.sin(u);
+              const crossAngle = Math.random() * Math.PI * 2;
+              const crossRad = Math.pow(Math.random(), 0.5) * 0.155;
+              const cx = side * (0.13 + Math.pow(loopSpan, 0.78) * 0.80);
+              const cy = bowY + Math.sin(u * 2) * 0.34;
+              const cz = bowZ + 0.12 * loopSpan - Math.pow(loopSpan, 1.5) * 0.24;
+              x = cx + Math.cos(crossAngle) * crossRad * 0.65;
+              y = cy + Math.sin(crossAngle) * crossRad * 1.08;
+              z = cz + Math.cos(crossAngle) * crossRad * 0.72;
+              const isGoldRim = crossRad > 0.115 && Math.sin(crossAngle) > 0.2;
+              tmpColor.setHex(isGoldRim ? 0xffe099 : (Math.random() < 0.62 ? 0xff3575 : 0xff73a6));
+            } else {
+              // Compact, ultra-dense flowing ribbon tails draping gracefully over the ledge
+              const side = (part % 2 === 0) ? 1 : -1;
+              const tTail = Math.random();
+              const halfW = 0.125 + tTail * 0.04;
+              const wOff = (Math.random() - 0.5) * 2 * halfW;
+              const zThick = (Math.random() - 0.5) * 0.11;
+              x = side * (0.11 + tTail * 0.56 + Math.sin(tTail * 3.8) * 0.05) + wOff;
+              y = bowY - 0.08 - tTail * 0.82;
+              z = bowZ + 0.08 + Math.pow(tTail, 0.85) * 0.42 + Math.sin(tTail * 3.2) * 0.06 + zThick;
+              tmpColor.setHex(Math.abs(wOff) > halfW * 0.72 ? 0xffe099 : 0xff3f80);
+            }
+          } else if (rnd < 0.96) {
+            // 5 Candles + Cohesive Natural Teardrop Flames
+            const cIdx = i % 5;
+            const ca = (cIdx / 5) * Math.PI * 2;
+            const cr = cIdx === 0 ? 0 : 0.58;
+            const cx = Math.cos(ca) * cr;
+            const cz = Math.sin(ca) * cr;
+            const isFlame = Math.random() < 0.64;
+            if (isFlame) {
+              const fh = Math.pow(Math.random(), 0.85); // 0 at wick -> 1 at tip
+              const profile = Math.sin(fh * Math.PI) * (1 - fh * 0.42);
+              const fr = profile * 0.135 * Math.sqrt(Math.random());
+              const fa = Math.random() * Math.PI * 2;
+              x = cx + Math.cos(fa) * fr;
+              z = cz + Math.sin(fa) * fr;
+              y = 2.08 + fh * 0.58;
+              particleMeta[i * 2] = fh + 0.001; // > 0 marks flame; base stays anchored at wick
+              particleMeta[i * 2 + 1] = cIdx * 1.35 + 0.4;
+              tmpColor.setHex(fh < 0.25 ? 0xff7b29 : (fh < 0.65 ? 0xffcb47 : 0xfff8d4));
+            } else {
+              const fa = Math.random() * Math.PI * 2;
+              x = cx + Math.cos(fa) * 0.068;
+              z = cz + Math.sin(fa) * 0.068;
+              y = 1.25 + Math.random() * 0.82;
+              tmpColor.setHex((y * 10) % 2 > 1 ? 0xfff5e4 : 0xffa6c9);
+            }
+          } else {
+            // Celebratory platter ring
+            const a = Math.random() * Math.PI * 2;
+            const r = 2.75 + Math.random() * 0.72;
+            x = Math.cos(a) * r;
+            z = Math.sin(a) * r;
+            y = -2.18 + (Math.random() - 0.5) * 0.16;
+            tmpColor.copy(palette[0]);
+          }
+
+          targetFormed[i * 3] = x;
+          targetFormed[i * 3 + 1] = y;
+          targetFormed[i * 3 + 2] = z;
+          targetColors[i * 3] = tmpColor.r;
+          targetColors[i * 3 + 1] = tmpColor.g;
+          targetColors[i * 3 + 2] = tmpColor.b;
+        }
+      } else if (themeKey === 'valentine') {
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          let x = 0, y = 0, z = 0;
+          const rnd = i / PARTICLE_COUNT;
+
+          if (rnd < 0.84) {
+            // 3D Volumetric Heart
+            const t = Math.random() * Math.PI * 2;
+            const hx = 16 * Math.pow(Math.sin(t), 3);
+            const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+            const layer = Math.pow(Math.random(), 0.42);
+            const depthAngle = Math.random() * Math.PI * 2;
+            const thickness = Math.sin(depthAngle) * (1 - layer * 0.35) * 0.88;
+            const scale = 0.145 * (0.45 + 0.55 * layer);
+
+            x = hx * scale + (Math.random() - 0.5) * 0.08;
+            y = hy * scale + 0.25 + (Math.random() - 0.5) * 0.08;
+            z = thickness * (1.15 - Math.abs(hx) / 26);
+
+            const colorPick = layer > 0.82 ? 0 : (Math.random() < 0.45 ? 1 : 2);
+            tmpColor.copy(palette[colorPick]);
+          } else {
+            // Orbiting rose-gold stardust rings
+            const a = Math.random() * Math.PI * 2;
+            const ringIdx = i % 2;
+            const r = ringIdx === 0 ? 3.15 + Math.random() * 0.35 : 2.75 + Math.random() * 0.25;
+            const tilt = ringIdx === 0 ? 0.52 : -0.45;
+            const rx = Math.cos(a) * r;
+            const rz = Math.sin(a) * r;
+            x = rx;
+            y = rz * Math.sin(tilt) + (Math.random() - 0.5) * 0.1;
+            z = rz * Math.cos(tilt);
+            tmpColor.copy(palette[3]);
+          }
+
+          targetFormed[i * 3] = x;
+          targetFormed[i * 3 + 1] = y;
+          targetFormed[i * 3 + 2] = z;
+          targetColors[i * 3] = tmpColor.r;
+          targetColors[i * 3 + 1] = tmpColor.g;
+          targetColors[i * 3 + 2] = tmpColor.b;
+        }
+      } else if (themeKey === 'christmas') {
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          let x = 0, y = 0, z = 0;
+          const rnd = i / PARTICLE_COUNT;
+
+          if (rnd < 0.72) {
+            // Spiral conical pine tree
+            const h = Math.random(); // 0 bottom -> 1 top
+            const maxR = (1 - h) * 2.35 + 0.05;
+            const spiralTurns = 7.5;
+            const angle = h * spiralTurns * Math.PI * 2 + (Math.random() - 0.5) * 1.1;
+            const radialFill = 0.55 + Math.random() * 0.48;
+            const r = maxR * radialFill;
+            x = Math.cos(angle) * r;
+            z = Math.sin(angle) * r;
+            y = -2.4 + h * 4.8;
+            tmpColor.copy(palette[Math.random() < 0.55 ? 0 : (Math.random() < 0.6 ? 2 : 1)]);
+          } else if (rnd < 0.85) {
+            // Golden glowing garland ribbon
+            const h = Math.random();
+            const r = (1 - h) * 2.42 + 0.08;
+            const angle = h * 5.0 * Math.PI * 2;
+            x = Math.cos(angle) * r + (Math.random() - 0.5) * 0.08;
+            z = Math.sin(angle) * r + (Math.random() - 0.5) * 0.08;
+            y = -2.35 + h * 4.75;
+            tmpColor.copy(palette[1]);
+          } else if (rnd < 0.91) {
+            // Radiant 5-point star topper
+            const pt = i % 5;
+            const a1 = (pt / 5) * Math.PI * 2 - Math.PI / 2;
+            const a2 = ((pt + 0.5) / 5) * Math.PI * 2 - Math.PI / 2;
+            const t = Math.random();
+            const rOuter = 0.46, rInner = 0.18;
+            const useLeft = Math.random() < 0.5;
+            const a = useLeft ? a1 * (1 - t) + a2 * t : a2 * (1 - t) + (a1 + Math.PI * 2 / 5) * t;
+            const r = (useLeft ? rOuter * (1 - t) + rInner * t : rInner * (1 - t) + rOuter * t) * (0.45 + 0.55 * Math.random());
+            x = Math.cos(a) * r;
+            y = 2.68 + Math.sin(a) * r;
+            z = (Math.random() - 0.5) * 0.14;
+            tmpColor.setHex(0xfff7cc);
+          } else {
+            // Snow base & gift sparkles
+            const a = Math.random() * Math.PI * 2;
+            const r = 0.4 + Math.sqrt(Math.random()) * 2.85;
+            x = Math.cos(a) * r;
+            z = Math.sin(a) * r;
+            y = -2.48 + (Math.random() - 0.5) * 0.25;
+            tmpColor.copy(palette[Math.random() < 0.35 ? 4 : 3]);
+          }
+
+          targetFormed[i * 3] = x;
+          targetFormed[i * 3 + 1] = y;
+          targetFormed[i * 3 + 2] = z;
+          targetColors[i * 3] = tmpColor.r;
+          targetColors[i * 3 + 1] = tmpColor.g;
+          targetColors[i * 3 + 2] = tmpColor.b;
+        }
+      } else {
+        // ZODIAC CONSTELLATION + CELESTIAL ASTROLABE RING
+        const zodiac = ZODIACS.find(z => z.id === zodiacId) || ZODIACS[8];
+        const stars = zodiac.stars;
+        const edges = zodiac.edges;
+
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          let x = 0, y = 0, z = 0;
+          const rnd = i / PARTICLE_COUNT;
+
+          if (rnd < 0.38) {
+            // Bright star clusters at each constellation star
+            const s = stars[i % stars.length];
+            const spread = Math.pow(Math.random(), 1.8) * 0.26;
+            const a = Math.random() * Math.PI * 2;
+            const b = Math.random() * Math.PI * 2;
+            x = s[0] * 1.18 + Math.cos(a) * Math.sin(b) * spread;
+            y = s[1] * 1.18 + Math.sin(a) * Math.sin(b) * spread;
+            z = Math.cos(b) * spread;
+            tmpColor.setHex(spread < 0.08 ? 0xffffff : 0xfde68a);
+          } else if (rnd < 0.66) {
+            // Luminous stardust streams along constellation edges
+            const edge = edges[i % edges.length];
+            const sA = stars[edge[0]];
+            const sB = stars[edge[1]];
+            const t = Math.random();
+            x = (sA[0] * (1 - t) + sB[0] * t) * 1.18 + (Math.random() - 0.5) * 0.09;
+            y = (sA[1] * (1 - t) + sB[1] * t) * 1.18 + (Math.random() - 0.5) * 0.09;
+            z = (Math.random() - 0.5) * 0.14;
+            tmpColor.copy(palette[0]);
+          } else if (rnd < 0.90) {
+            // Outer celestial astrolabe ring + zodiac ticks
+            const a = Math.random() * Math.PI * 2;
+            const ringType = i % 3;
+            const r = ringType === 0 ? 2.85 : (ringType === 1 ? 2.62 : 2.85 + (Math.random() - 0.5) * 0.35);
+            x = Math.cos(a) * r;
+            y = Math.sin(a) * r;
+            z = (Math.random() - 0.5) * 0.12;
+            tmpColor.copy(ringType === 0 ? palette[2] : palette[3]);
+          } else {
+            // Tilted orbital halo
+            const a = Math.random() * Math.PI * 2;
+            const r = 3.25 + (Math.random() - 0.5) * 0.2;
+            x = Math.cos(a) * r;
+            y = Math.sin(a) * r * 0.35;
+            z = Math.sin(a) * r * 0.92;
+            tmpColor.copy(palette[1]);
+          }
+
+          targetFormed[i * 3] = x;
+          targetFormed[i * 3 + 1] = y;
+          targetFormed[i * 3 + 2] = z;
+          targetColors[i * 3] = tmpColor.r;
+          targetColors[i * 3 + 1] = tmpColor.g;
+          targetColors[i * 3 + 2] = tmpColor.b;
+        }
+      }
+
+      rebuildZodiacLines(themeKey, zodiacId);
+    }
+
+    function rebuildZodiacLines(themeKey, zodiacId) {
+      if (zodiacLines && rootGroup) {
+        rootGroup.remove(zodiacLines);
+        zodiacLines.geometry.dispose();
+        zodiacLines.material.dispose();
+        zodiacLines = null;
+      }
+      if (themeKey !== 'zodiac' || !rootGroup) return;
+
+      const zodiac = ZODIACS.find(z => z.id === zodiacId) || ZODIACS[8];
+      const pts = [];
+      zodiac.edges.forEach(([aIdx, bIdx]) => {
+        const a = zodiac.stars[aIdx];
+        const b = zodiac.stars[bIdx];
+        pts.push(a[0] * 1.18, a[1] * 1.18, 0, b[0] * 1.18, b[1] * 1.18, 0);
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      const mat = new THREE.LineBasicMaterial({
+        color: 0xbae6fd,
+        transparent: true,
+        opacity: 0.55
+      });
+      zodiacLines = new THREE.LineSegments(geo, mat);
+      rootGroup.add(zodiacLines);
+    }
+
+    // =========================================================================
+    // 6. 3D POLAROID PHOTO CARDS AROUND THE SCULPTURE
+    // =========================================================================
+    function createPolaroidTexture(photoObj, onReady) {
+      const c = document.createElement('canvas');
+      c.width = 360;
+      c.height = 440;
+      const ctx = c.getContext('2d');
+
+      const drawFrame = (img) => {
+        // Cream paper card
+        ctx.fillStyle = '#faf6ee';
+        ctx.fillRect(0, 0, 360, 440);
+        ctx.strokeStyle = 'rgba(120, 100, 80, 0.22)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, 356, 436);
+
+        // Square photo area with cover crop
+        const px = 22, py = 22, pw = 316, ph = 316;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(px, py, pw, ph);
+        ctx.clip();
+
+        if (img) {
+          const scale = Math.max(pw / img.width, ph / img.height);
+          const sw = img.width * scale;
+          const sh = img.height * scale;
+          ctx.drawImage(img, px + (pw - sw) / 2, py + (ph - sh) / 2, sw, sh);
+        } else {
+          ctx.fillStyle = '#2d1b4e';
+          ctx.fillRect(px, py, pw, ph);
+        }
+        ctx.restore();
+
+        // Caption & Date
+        ctx.fillStyle = '#3b302a';
+        ctx.font = '600 20px "Noto Serif TC", Georgia, serif';
+        ctx.textAlign = 'center';
+        const cap = (photoObj.caption || '美好瞬間').slice(0, 12);
+        ctx.fillText(cap, 180, 378);
+
+        ctx.fillStyle = '#8b7b70';
+        ctx.font = 'italic 16px "Cormorant Garamond", Georgia, serif';
+        ctx.fillText(photoObj.date || '', 180, 408);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        onReady(tex);
+      };
+
+      const img = new Image();
+      img.onload = () => drawFrame(img);
+      img.onerror = () => drawFrame(null);
+      img.src = photoObj.src;
+    }
+
+    function rebuildPolaroidMeshes() {
+      if (!rootGroup) return;
+      polaroidMeshes.forEach(m => {
+        rootGroup.remove(m);
+        m.geometry.dispose();
+        if (m.material.map) m.material.map.dispose();
+        m.material.dispose();
+      });
+      polaroidMeshes = [];
+
+      const count = state.photos.length;
+      state.photos.forEach((photo, idx) => {
+        const geo = new THREE.PlaneGeometry(0.95, 1.16);
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.96
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+
+        // Formed orbit position around sculpture
+        const angle = (idx / Math.max(count, 1)) * Math.PI * 2 + 0.4;
+        const heightNorm = count > 1 ? (idx / (count - 1)) - 0.5 : 0;
+        const formedR = 2.55 + (idx % 2) * 0.45;
+        const formedPos = new THREE.Vector3(
+          Math.cos(angle) * formedR,
+          heightNorm * 2.75 + (idx % 2 === 0 ? 0.25 : -0.2),
+          Math.sin(angle) * formedR
+        );
+
+        // Scattered galaxy position
+        const scatterR = 4.5 + (idx % 3) * 1.15;
+        const scatterAngle = angle + 0.85;
+        const scatterPos = new THREE.Vector3(
+          Math.cos(scatterAngle) * scatterR,
+          (heightNorm * 4.2) + Math.sin(idx * 2.1) * 0.8,
+          Math.sin(scatterAngle) * scatterR
+        );
+
+        mesh.position.copy(state.isScattered ? scatterPos : formedPos);
+        mesh.userData = {
+          photoIndex: idx,
+          formedPos,
+          scatterPos,
+          baseTiltZ: (idx % 2 === 0 ? 1 : -1) * (0.06 + (idx % 3) * 0.03),
+          phase: idx * 1.15
+        };
+
+        createPolaroidTexture(photo, (tex) => {
+          mat.map = tex;
+          mat.needsUpdate = true;
+        });
+
+        rootGroup.add(mesh);
+        polaroidMeshes.push(mesh);
+      });
+    }
+
+    function initThreeScene() {
+      const container = document.getElementById('canvas-container');
+      container.innerHTML = '';
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 120);
+      camera.position.set(0, 0.2, camDist);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      container.appendChild(renderer.domElement);
+
+      rootGroup = new THREE.Group();
+      scene.add(rootGroup);
+
+      // Background ambient starfield
+      const bgGeo = new THREE.BufferGeometry();
+      const bgPos = new Float32Array(BG_STAR_COUNT * 3);
+      for (let i = 0; i < BG_STAR_COUNT; i++) {
+        bgPos[i * 3] = (Math.random() - 0.5) * 52;
+        bgPos[i * 3 + 1] = (Math.random() - 0.5) * 42;
+        bgPos[i * 3 + 2] = -6 - Math.random() * 34;
+      }
+      bgGeo.setAttribute('position', new THREE.BufferAttribute(bgPos, 3));
+      const bgMat = new THREE.PointsMaterial({
+        size: 0.14,
+        map: createGlowTexture(),
+        color: 0xe9d5ff,
+        transparent: true,
+        opacity: 0.55,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      bgStars = new THREE.Points(bgGeo, bgMat);
+      scene.add(bgStars);
+
+      // Main 3D Morphing Particle System
+      generateScatterTargets();
+      generateShapeTargets(state.theme, state.zodiacId);
+
+      particlePositions = new Float32Array(PARTICLE_COUNT * 3);
+      particleColors = new Float32Array(PARTICLE_COUNT * 3);
+      for (let i = 0; i < PARTICLE_COUNT * 3; i++) {
+        particlePositions[i] = targetFormed[i];
+        particleColors[i] = targetColors[i];
+      }
+
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+      pGeo.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
+
+      const pMat = new THREE.PointsMaterial({
+        size: 0.15,
+        map: createGlowTexture(),
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      particleSystem = new THREE.Points(pGeo, pMat);
+      rootGroup.add(particleSystem);
+
+      rebuildPolaroidMeshes();
+      bindCanvasEvents(renderer.domElement);
+      startAnimationLoop();
+    }
+
+    function bindCanvasEvents(dom) {
+      dom.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        pointerTravel = 0;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - dragStartX;
+        const dy = e.clientY - dragStartY;
+        pointerTravel += Math.abs(dx) + Math.abs(dy);
+        targetRotY += dx * 0.0065;
+        targetRotX = Math.max(-0.75, Math.min(0.75, targetRotX + dy * 0.005));
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (pointerTravel < 8) {
+          handleCanvasClick(e.clientX, e.clientY);
+        }
+      });
+
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        targetCamDist = Math.max(5.2, Math.min(15.5, targetCamDist + e.deltaY * 0.006));
+      }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        if (!camera || !renderer) return;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        updateResponsiveShift();
+      });
+
+      updateResponsiveShift();
+    }
+
+    function updateResponsiveShift() {
+      if (!rootGroup) return;
+      // Center 3D sculpture cleanly inside the vertical iPhone-first layout
+      rootGroup.position.x = 0;
+      rootGroup.position.y = -0.45;
+    }
+
+    function handleCanvasClick(clientX, clientY) {
+      if (!camera) return;
+      // Ignore canvas background clicks while envelope, lightbox, drawer, or share modal is open
+      const envHidden = document.getElementById('envelope-overlay').classList.contains('hidden-env');
+      const lbOpen = document.getElementById('photo-lightbox').classList.contains('open');
+      const drawerOpen = !document.getElementById('customize-drawer').classList.contains('translate-x-full');
+      const shareOpen = !document.getElementById('share-modal').classList.contains('hidden');
+      if (!envHidden || lbOpen || drawerOpen || shareOpen) return;
+
+      if (polaroidMeshes.length > 0) {
+        pointer.x = (clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(polaroidMeshes, false);
+        if (hits.length > 0) {
+          const idx = hits[0].object.userData.photoIndex;
+          openLightbox(idx);
+          return;
+        }
+      }
+
+      // Tap / click on empty space toggles Gather / Scatter
+      state.isScattered = !state.isScattered;
+      syncAllUI();
+    }
+
+    function startAnimationLoop() {
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      const clock = new THREE.Clock();
+
+      function animate() {
+        animFrameId = requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+
+        // Stay still for 3s upon entering, then gently start auto-rotating
+        if (!isDragging && performance.now() >= autoMotionStartAt) {
+          targetRotY += 0.0024;
+        }
+        rotY += (targetRotY - rotY) * 0.07;
+        rotX += (targetRotX - rotX) * 0.07;
+        camDist += (targetCamDist - camDist) * 0.08;
+
+        camera.position.z = camDist;
+        rootGroup.rotation.y = rotY;
+        rootGroup.rotation.x = rotX;
+
+        // Morph progress between formed (0) and scattered (1)
+        const desiredMorph = state.isScattered ? 1 : 0;
+        morphProgress += (desiredMorph - morphProgress) * 0.06;
+
+        // Smoothly interpolate particles & colors
+        const posAttr = particleSystem.geometry.attributes.position;
+        const colAttr = particleSystem.geometry.attributes.color;
+        const posArr = posAttr.array;
+        const colArr = colAttr.array;
+
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          const i3 = i * 3;
+          const fx = targetFormed[i3];
+          const fy = targetFormed[i3 + 1];
+          const fz = targetFormed[i3 + 2];
+          const sx = targetScatter[i3];
+          const sy = targetScatter[i3 + 1];
+          const sz = targetScatter[i3 + 2];
+
+          const flameH = particleMeta[i * 2];
+          let tx = fx + (sx - fx) * morphProgress;
+          let ty = fy + (sy - fy) * morphProgress + (flameH > 0 ? 0 : Math.sin(t * 1.4 + i * 0.05) * 0.025);
+          let tz = fz + (sz - fz) * morphProgress;
+
+          // Smooth, natural cohesive candle flame bend & gentle breathing
+          if (flameH > 0) {
+            const fPhase = particleMeta[i * 2 + 1];
+            const formWeight = Math.max(0, 1 - morphProgress * 1.4);
+            // Quadratic bend: wick stays anchored (0), tip leans smoothly in a soft breeze
+            const bend = flameH * flameH * formWeight;
+            const windX = Math.sin(t * 2.1 + fPhase) * 0.09 + Math.sin(t * 3.7 + fPhase * 0.6) * 0.035;
+            const windZ = Math.cos(t * 1.8 + fPhase * 1.1) * 0.06 + Math.sin(t * 3.1 + fPhase) * 0.025;
+            // Gentle vertical flame breathing anchored at wick
+            const breatheY = (Math.sin(t * 2.6 + fPhase * 1.4) * 0.055 + Math.sin(t * 4.3 + fPhase) * 0.02) * flameH * formWeight;
+            tx += windX * bend;
+            tz += windZ * bend;
+            ty += breatheY;
+          }
+
+          const lerpSpeed = flameH > 0 ? 0.32 : 0.085;
+          posArr[i3] += (tx - posArr[i3]) * lerpSpeed;
+          posArr[i3 + 1] += (ty - posArr[i3 + 1]) * lerpSpeed;
+          posArr[i3 + 2] += (tz - posArr[i3 + 2]) * lerpSpeed;
+
+          colArr[i3] += (targetColors[i3] - colArr[i3]) * 0.06;
+          colArr[i3 + 1] += (targetColors[i3 + 1] - colArr[i3 + 1]) * 0.06;
+          colArr[i3 + 2] += (targetColors[i3 + 2] - colArr[i3 + 2]) * 0.06;
+        }
+        posAttr.needsUpdate = true;
+        colAttr.needsUpdate = true;
+
+        // Fade constellation lines smoothly when scattered
+        if (zodiacLines) {
+          zodiacLines.material.opacity = Math.max(0, (1 - morphProgress * 1.6) * 0.58);
+        }
+
+        // Update Polaroid meshes smoothly
+        polaroidMeshes.forEach((mesh) => {
+          const ud = mesh.userData;
+          const targetP = ud.formedPos.clone().lerp(ud.scatterPos, morphProgress);
+          targetP.y += Math.sin(t * 1.3 + ud.phase) * 0.09;
+          mesh.position.lerp(targetP, 0.08);
+          mesh.lookAt(camera.position);
+          mesh.rotation.z += ud.baseTiltZ;
+        });
+
+        if (bgStars) {
+          bgStars.rotation.y = t * 0.012;
+        }
+
+        // Update state indicator readout
+        const ind = document.getElementById('state-indicator');
+        if (ind) {
+          const pct = Math.round(state.isScattered ? morphProgress * 100 : (1 - morphProgress) * 100);
+          ind.textContent = (state.isScattered ? 'CHAOS · ' : 'FORMED · ') + pct + '%';
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    }
+
+    // =========================================================================
+    // 7. UI SYNC, CUSTOMIZATION & PHOTO MANAGER
+    // =========================================================================
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-text').textContent = msg;
+      box.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => box.classList.remove('show'), 2600);
+    }
+
+    function updateMusicButtonUI() {
+      const label = document.getElementById('label-music');
+      const icon = document.getElementById('icon-music');
+      if (label) label.textContent = state.musicPlaying ? '音樂開啟' : '音樂關閉';
+      if (icon) {
+        icon.setAttribute('data-lucide', state.musicPlaying ? 'volume-2' : 'volume-x');
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
+    function applyBackgroundTheme() {
+      const themeObj = THEMES[state.theme];
+      document.documentElement.style.setProperty('--bg-top', themeObj.bgTop);
+      document.documentElement.style.setProperty('--bg-bottom', themeObj.bgBottom);
+    }
+
+    function syncAllUI() {
+      const themeObj = THEMES[state.theme];
+      const zodiacObj = ZODIACS.find(z => z.id === state.zodiacId) || ZODIACS[8];
+
+      applyBackgroundTheme();
+
+      // Top HUD
+      document.getElementById('hud-theme-emoji').textContent = themeObj.emoji;
+      document.getElementById('hud-brand-name').textContent = (state.recipient || 'FRIEND').toUpperCase();
+      const zPill = document.getElementById('hud-zodiac-pill');
+      if (state.theme === 'zodiac') {
+        zPill.textContent = `${zodiacObj.symbol} ${zodiacObj.name}`;
+        zPill.classList.remove('hidden');
+      } else {
+        zPill.classList.add('hidden');
+      }
+
+      // Main Editorial Typography
+      document.getElementById('display-date').textContent = state.date || '2026.11.29';
+      const headEl = document.getElementById('display-headline');
+      headEl.innerHTML = '';
+      const line1 = document.createTextNode((state.headline || themeObj.defaultHeadline) + ',');
+      const br = document.createElement('br');
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'text-amber-200';
+      nameSpan.textContent = (state.recipient || 'Friend') + '.';
+      headEl.appendChild(line1);
+      headEl.appendChild(br);
+      headEl.appendChild(nameSpan);
+
+      document.getElementById('display-subtitle').textContent = state.subtitle || '';
+      document.getElementById('display-message').textContent = state.message || '';
+      document.getElementById('display-sender').textContent = state.sender ? `— From ${state.sender}` : '';
+
+      // Envelope Text
+      document.getElementById('env-letter-title').textContent = `${state.headline || themeObj.defaultHeadline}, ${state.recipient || 'Friend'}.`;
+      document.getElementById('env-letter-msg').textContent = state.message || themeObj.defaultMessage;
+      document.getElementById('env-front-to').textContent = `For ${state.recipient || 'Friend'} · ${state.date || ''}`;
+      document.getElementById('env-front-from').textContent = state.sender ? `from ${state.sender}` : '';
+      document.getElementById('wax-seal-icon').textContent = state.theme === 'zodiac' ? zodiacObj.symbol : themeObj.waxIcon;
+
+      // Unfolded Full-Text Letter Card
+      document.getElementById('unfolded-date').textContent = `WITH LOVE & STARDUST${state.date ? ' · ' + state.date : ''}`;
+      document.getElementById('unfolded-title').textContent = `${state.headline || themeObj.defaultHeadline}, ${state.recipient || 'Friend'}.`;
+      document.getElementById('unfolded-subtitle').textContent = state.subtitle || '';
+      document.getElementById('unfolded-msg').textContent = state.message || themeObj.defaultMessage;
+      document.getElementById('unfolded-sender').textContent = state.sender ? `— From ${state.sender}` : '';
+
+      // Gather / Scatter buttons
+      const gBtn = document.getElementById('btn-gather');
+      const sBtn = document.getElementById('btn-scatter');
+      if (state.isScattered) {
+        gBtn.className = 'px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium transition cursor-pointer text-white/80 hover:text-white';
+        sBtn.className = 'px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium transition cursor-pointer bg-amber-300/90 text-stone-900';
+      } else {
+        gBtn.className = 'px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium transition cursor-pointer bg-amber-300/90 text-stone-900';
+        sBtn.className = 'px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-medium transition cursor-pointer text-white/80 hover:text-white';
+      }
+
+      // Quick Theme Dots
+      document.querySelectorAll('.quick-theme-btn').forEach(btn => {
+        const active = btn.dataset.quickTheme === state.theme;
+        btn.className = 'quick-theme-btn w-7 h-7 rounded-full flex items-center justify-center text-sm transition cursor-pointer ' +
+          (active ? 'bg-amber-300/30 ring-1 ring-amber-300 scale-110' : 'hover:bg-white/10 opacity-70 hover:opacity-100');
+      });
+
+      // Drawer Theme Cards
+      document.querySelectorAll('.theme-card-btn').forEach(btn => {
+        const active = btn.dataset.themeCard === state.theme;
+        btn.className = 'theme-card-btn p-2.5 rounded-xl border text-left transition flex items-center gap-2.5 cursor-pointer ' +
+          (active ? 'bg-amber-300/15 border-amber-300/70' : 'bg-white/5 border-white/10 hover:bg-white/10');
+      });
+
+      // Zodiac Grid visibility
+      const zWrap = document.getElementById('zodiac-selector-wrap');
+      if (state.theme === 'zodiac') zWrap.classList.remove('hidden');
+      else zWrap.classList.add('hidden');
+
+      document.querySelectorAll('.zodiac-opt-btn').forEach(btn => {
+        const active = btn.dataset.zodiacId === state.zodiacId;
+        btn.className = 'zodiac-opt-btn py-1.5 px-1 rounded-lg text-[11px] transition text-center cursor-pointer border ' +
+          (active ? 'bg-sky-300/25 border-sky-300 text-white font-medium' : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10');
+      });
+
+      // Sync Form Inputs
+      document.getElementById('input-recipient').value = state.recipient;
+      document.getElementById('input-sender').value = state.sender;
+      document.getElementById('input-date').value = state.date;
+      document.getElementById('input-headline').value = state.headline;
+      document.getElementById('input-subtitle').value = state.subtitle;
+      document.getElementById('input-message').value = state.message;
+
+      renderPhotoManagerList();
+      autoSaveDraft();
+    }
+
+    function buildZodiacGrid() {
+      const grid = document.getElementById('zodiac-grid');
+      grid.innerHTML = '';
+      ZODIACS.forEach(z => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.zodiacId = z.id;
+        btn.className = 'zodiac-opt-btn';
+        btn.textContent = `${z.symbol} ${z.name}`;
+        btn.addEventListener('click', () => {
+          state.zodiacId = z.id;
+          generateShapeTargets('zodiac', state.zodiacId);
+          syncAllUI();
+          showToast(`已切換為 ${z.symbol} ${z.name}`);
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderPhotoManagerList() {
+      const list = document.getElementById('photo-manager-list');
+      const badge = document.getElementById('photo-count-badge');
+      badge.textContent = String(state.photos.length);
+      list.innerHTML = '';
+
+      state.photos.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2.5 p-2 rounded-xl bg-white/5 border border-white/10';
+
+        const thumbWrap = document.createElement('div');
+        thumbWrap.className = 'relative shrink-0';
+        const thumb = document.createElement('img');
+        thumb.src = p.src;
+        thumb.alt = p.caption || '照片';
+        thumb.className = 'w-11 h-11 rounded-lg object-cover bg-stone-900 cursor-pointer';
+        thumb.addEventListener('click', () => openLightbox(idx));
+        thumbWrap.appendChild(thumb);
+        if (p.isDefault) {
+          const tag = document.createElement('span');
+          tag.className = 'absolute -top-1 -left-1 px-1 rounded bg-amber-300 text-stone-900 text-[9px] font-semibold leading-tight';
+          tag.textContent = '預設';
+          thumbWrap.appendChild(tag);
+        }
+
+        const fields = document.createElement('div');
+        fields.className = 'flex-1 min-w-0 space-y-1';
+
+        const capInput = document.createElement('input');
+        capInput.type = 'text';
+        capInput.value = p.caption || '';
+        capInput.maxLength = 16;
+        capInput.placeholder = '照片小字';
+        capInput.className = 'w-full px-2 py-1 rounded bg-black/30 border border-white/10 text-[11px] text-white focus:outline-none focus:border-amber-300/60';
+        capInput.addEventListener('change', (e) => {
+          state.photos[idx].caption = e.target.value;
+          rebuildPolaroidMeshes();
+          autoSaveDraft();
+        });
+
+        const dateInput = document.createElement('input');
+        dateInput.type = 'text';
+        dateInput.value = p.date || '';
+        dateInput.maxLength = 16;
+        dateInput.placeholder = '日期';
+        dateInput.className = 'w-full px-2 py-0.5 rounded bg-black/20 border border-white/10 text-[10px] text-white/75 focus:outline-none focus:border-amber-300/60';
+        dateInput.addEventListener('change', (e) => {
+          state.photos[idx].date = e.target.value;
+          rebuildPolaroidMeshes();
+          autoSaveDraft();
+        });
+
+        fields.appendChild(capInput);
+        fields.appendChild(dateInput);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'p-1.5 rounded-lg text-white/45 hover:text-rose-300 hover:bg-rose-500/15 transition cursor-pointer';
+        delBtn.title = '移除照片';
+        delBtn.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i>';
+        delBtn.addEventListener('click', () => {
+          if (state.photos.length <= 1) {
+            showToast('至少保留 1 張拍立得照片');
+            return;
+          }
+          state.photos.splice(idx, 1);
+          rebuildPolaroidMeshes();
+          renderPhotoManagerList();
+          autoSaveDraft();
+        });
+
+        row.appendChild(thumbWrap);
+        row.appendChild(fields);
+        row.appendChild(delBtn);
+        list.appendChild(row);
+      });
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function switchTheme(newThemeKey) {
+      if (!THEMES[newThemeKey]) return;
+      const oldTheme = THEMES[state.theme];
+      const nextTheme = THEMES[newThemeKey];
+
+      // Auto-update headline/subtitle/message only if user hasn't customized them away from previous default
+      if (state.headline === oldTheme.defaultHeadline) state.headline = nextTheme.defaultHeadline;
+      if (state.subtitle === oldTheme.defaultSubtitle) state.subtitle = nextTheme.defaultSubtitle;
+      if (state.message === oldTheme.defaultMessage) state.message = nextTheme.defaultMessage;
+
+      state.theme = newThemeKey;
+      state.isScattered = false;
+      generateShapeTargets(state.theme, state.zodiacId);
+      syncAllUI();
+      showToast(`已切換為「${nextTheme.name}」`);
+    }
+
+    // Compress uploaded images so exported HTML stays fast and lightweight
+    function handlePhotoUploads(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      const files = Array.from(fileList).slice(0, 12);
+      let processed = 0;
+
+      files.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 640;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            const compressed = c.toDataURL('image/jpeg', 0.82);
+
+            const defaultIdx = state.photos.findIndex(p => p.isDefault);
+            const newPhoto = {
+              id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+              date: state.date || '2026.11.29',
+              caption: defaultIdx >= 0
+                ? (state.photos[defaultIdx].caption || PHOTO_BLESSINGS[defaultIdx % PHOTO_BLESSINGS.length])
+                : PHOTO_BLESSINGS[state.photos.length % PHOTO_BLESSINGS.length],
+              src: compressed,
+              isDefault: false
+            };
+
+            if (defaultIdx >= 0) {
+              state.photos[defaultIdx] = newPhoto;
+            } else {
+              state.photos.push(newPhoto);
+            }
+
+            processed++;
+            if (processed === files.length) {
+              rebuildPolaroidMeshes();
+              renderPhotoManagerList();
+              autoSaveDraft();
+              const leftDefaults = state.photos.filter(p => p.isDefault).length;
+              showToast(leftDefaults > 0
+                ? `已填入 ${files.length} 張照片（還有 ${leftDefaults} 張預設範本可替換）`
+                : `已完成上傳 ${files.length} 張回憶照片（共 ${state.photos.length} 張）`);
+            }
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // =========================================================================
+    // 8. ENVELOPE, LIGHTBOX, DRAWER & SHARE / EXPORT HANDLERS
+    // =========================================================================
+    let envelopeDismissTimer = null;
+    let envelopeFlyTimer = null;
+    let envelopeUnrollTimer = null;
+    let envelopeOpenedAt = 0;
+
+    function clearEnvelopeTimers() {
+      if (envelopeDismissTimer) { clearTimeout(envelopeDismissTimer); envelopeDismissTimer = null; }
+      if (envelopeFlyTimer) { clearTimeout(envelopeFlyTimer); envelopeFlyTimer = null; }
+      if (envelopeUnrollTimer) { clearTimeout(envelopeUnrollTimer); envelopeUnrollTimer = null; }
+    }
+
+    function dismissEnvelopeNow() {
+      clearEnvelopeTimers();
+      // Enter at smallest zoom state, facing front, paused for 3s before starting motion
+      camDist = 15.5;
+      targetCamDist = 15.5;
+      rotY = 0.0;
+      targetRotY = 0.0;
+      rotX = 0.12;
+      targetRotX = 0.12;
+      autoMotionStartAt = performance.now() + 3000;
+      const overlay = document.getElementById('envelope-overlay');
+      overlay.classList.add('hidden-env');
+    }
+
+    function openEnvelope(e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      const card = document.getElementById('envelope-card');
+      const overlay = document.getElementById('envelope-overlay');
+      if (card.classList.contains('opening')) return;
+
+      clearEnvelopeTimers();
+      envelopeOpenedAt = performance.now();
+      card.classList.add('opening');
+
+      // Stage 2: Smooth continuous 360-degree spin & fly to front right as flap opens
+      envelopeFlyTimer = setTimeout(() => {
+        overlay.classList.add('letter-flying');
+      }, 450);
+
+      // Stage 3: Seamlessly unroll the curled bottom right as the spin finishes
+      envelopeUnrollTimer = setTimeout(() => {
+        overlay.classList.add('letter-unrolled');
+      }, 1280);
+
+      // Gentle auto-enter after full reading time (user can also click button anytime)
+      envelopeDismissTimer = setTimeout(() => {
+        dismissEnvelopeNow();
+      }, 8600);
+    }
+
+    function replayEnvelope() {
+      clearEnvelopeTimers();
+      const card = document.getElementById('envelope-card');
+      const overlay = document.getElementById('envelope-overlay');
+      const hintBtn = document.getElementById('env-open-text-btn');
+      card.classList.remove('opening');
+      overlay.classList.remove('letter-flying');
+      overlay.classList.remove('letter-unrolled');
+      overlay.classList.remove('hidden-env');
+      if (hintBtn) {
+        hintBtn.innerHTML = '<span>點擊火漆印</span><span class="opacity-40">·</span><span>OPEN YOUR LITTLE UNIVERSE</span>';
+      }
+    }
+
+    function openLightbox(index) {
+      if (index < 0 || index >= state.photos.length) return;
+      state.activeLightboxIndex = index;
+      const p = state.photos[index];
+      document.getElementById('lightbox-img').src = p.src;
+      document.getElementById('lightbox-caption').textContent = p.caption || '美好回憶';
+      document.getElementById('lightbox-date').textContent = p.date || '';
+      document.getElementById('lightbox-counter').textContent = `${index + 1} / ${state.photos.length}`;
+      document.getElementById('photo-lightbox').classList.add('open');
+    }
+
+    function closeLightbox() {
+      document.getElementById('photo-lightbox').classList.remove('open');
+      state.activeLightboxIndex = -1;
+    }
+
+    function openDrawer() {
+      document.getElementById('customize-drawer').classList.remove('translate-x-full');
+    }
+
+    function closeDrawer() {
+      document.getElementById('customize-drawer').classList.add('translate-x-full');
+    }
+
+    function buildShareHashUrl() {
+      const payload = {
+        theme: state.theme,
+        zodiacId: state.zodiacId,
+        recipient: state.recipient,
+        sender: state.sender,
+        date: state.date,
+        headline: state.headline,
+        subtitle: state.subtitle,
+        message: state.message
+      };
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+      const base = window.location.href.split('#')[0];
+      return `${base}#card=${encoded}`;
+    }
+
+    const GH_CREDS_KEY = 'starlight_gh_creds_v1';
+
+    function loadGitHubCreds() {
+      try {
+        const raw = localStorage.getItem(GH_CREDS_KEY);
+        if (!raw) return;
+        const creds = JSON.parse(raw);
+        if (creds.owner) document.getElementById('gh-owner').value = creds.owner;
+        if (creds.repo) document.getElementById('gh-repo').value = creds.repo;
+        if (creds.token) document.getElementById('gh-token').value = creds.token;
+      } catch (e) {}
+    }
+
+    function saveGitHubCreds(owner, repo, token) {
+      try {
+        localStorage.setItem(GH_CREDS_KEY, JSON.stringify({ owner, repo, token }));
+      } catch (e) {}
+    }
+
+    function suggestSlug() {
+      const cleanName = (state.recipient || 'friend').toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff-]+/g, '-').replace(/^-+|-+$/g, '');
+      const cleanDate = (state.date || '').replace(/[^0-9]/g, '').slice(0, 8);
+      return (cleanName || 'card') + (cleanDate ? '-' + cleanDate : '');
+    }
+
+    function openShareModal() {
+      closeDrawer();
+      document.getElementById('share-link-input').value = buildShareHashUrl();
+      loadGitHubCreds();
+      const slugInput = document.getElementById('gh-slug');
+      if (!slugInput.value) slugInput.value = suggestSlug();
+      document.getElementById('gh-error-box').classList.add('hidden');
+      const modal = document.getElementById('share-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    async function publishToGitHub() {
+      const owner = document.getElementById('gh-owner').value.trim();
+      const repo = document.getElementById('gh-repo').value.trim();
+      const token = document.getElementById('gh-token').value.trim();
+      let slug = document.getElementById('gh-slug').value.trim().replace(/\.html$/i, '');
+      slug = slug.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]/g, '-') || ('card-' + Date.now());
+
+      const errBox = document.getElementById('gh-error-box');
+      const resBox = document.getElementById('gh-result-box');
+      const btn = document.getElementById('btn-publish-github');
+      const label = document.getElementById('btn-publish-gh-label');
+
+      errBox.classList.add('hidden');
+      resBox.classList.add('hidden');
+
+      if (!owner || !repo || !token) {
+        errBox.textContent = '請先填寫 GitHub 帳號、倉庫名稱與 Token（PAT）。';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      saveGitHubCreds(owner, repo, token);
+
+      if (document.getElementById('gh-also-download').checked) {
+        exportStandaloneHtmlCard();
+      }
+
+      const filePath = `cards/${slug}.html`;
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}`;
+      const headers = {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      };
+
+      btn.disabled = true;
+      label.textContent = '正在打包上傳到 GitHub...';
+
+      try {
+        let existingSha = null;
+        try {
+          const checkRes = await fetch(apiUrl, { headers });
+          if (checkRes.ok) {
+            const existingData = await checkRes.json();
+            existingSha = existingData.sha || null;
+          }
+        } catch (ignore) {}
+
+        const htmlText = buildStandaloneHtmlText();
+        const bytes = new TextEncoder().encode(htmlText);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        const base64Content = btoa(binary);
+
+        const body = {
+          message: `Publish starlight memory card: ${slug}`,
+          content: base64Content
+        };
+        if (existingSha) body.sha = existingSha;
+
+        const putRes = await fetch(apiUrl, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify(body)
+        });
+
+        if (!putRes.ok) {
+          const errJson = await putRes.json().catch(() => ({}));
+          throw new Error(errJson.message || `HTTP ${putRes.status}`);
+        }
+
+        const pageUrl = `https://${owner}.github.io/${repo}/cards/${encodeURIComponent(slug)}.html`;
+        document.getElementById('gh-result-url').value = pageUrl;
+        resBox.classList.remove('hidden');
+        copyTextSafely(pageUrl, '已上傳到 GitHub 並複製分享網址！');
+      } catch (err) {
+        errBox.textContent = `上傳失敗：${err.message || '請檢查帳號、Repo 名稱、Token 權限（需勾選 Contents: Read and write）或網路連線。'}`;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        label.textContent = '上傳到 GitHub 並產生網址';
+      }
+    }
+
+    function closeShareModal() {
+      const modal = document.getElementById('share-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function buildStandaloneHtmlText() {
+      const configToBake = {
+        theme: state.theme,
+        zodiacId: state.zodiacId,
+        recipient: state.recipient,
+        sender: state.sender,
+        date: state.date,
+        headline: state.headline,
+        subtitle: state.subtitle,
+        message: state.message,
+        photos: state.photos,
+        giftMode: true
+      };
+
+      const cloneDoc = document.documentElement.cloneNode(true);
+      const canvasEl = cloneDoc.querySelector('#canvas-container');
+      if (canvasEl) canvasEl.innerHTML = '';
+      const envOverlay = cloneDoc.querySelector('#envelope-overlay');
+      if (envOverlay) { envOverlay.classList.remove('hidden-env'); envOverlay.classList.remove('letter-flying'); envOverlay.classList.remove('letter-unrolled'); }
+      const envCard = cloneDoc.querySelector('#envelope-card');
+      if (envCard) envCard.classList.remove('opening');
+      const drawer = cloneDoc.querySelector('#customize-drawer');
+      if (drawer) drawer.classList.add('translate-x-full');
+      const shareM = cloneDoc.querySelector('#share-modal');
+      if (shareM) { shareM.classList.add('hidden'); shareM.classList.remove('flex'); }
+      const transferM = cloneDoc.querySelector('#text-transfer-modal');
+      if (transferM) { transferM.classList.add('hidden'); transferM.classList.remove('flex'); }
+      ['#gh-owner', '#gh-repo', '#gh-slug', '#gh-token', '#gh-result-url', '#share-link-input'].forEach(sel => {
+        const el = cloneDoc.querySelector(sel);
+        if (el) el.setAttribute('value', '');
+      });
+      const lb = cloneDoc.querySelector('#photo-lightbox');
+      if (lb) lb.classList.remove('open');
+
+      let htmlText = '<!DOCTYPE html>\n' + cloneDoc.outerHTML;
+      const safeJson = JSON.stringify(configToBake).replace(/<\/script/gi, '<\\/script');
+      htmlText = htmlText.replace(
+        /\/\*__EMBEDDED_CONFIG_START__\*\/[\s\S]*?\/\*__EMBEDDED_CONFIG_END__\*\//,
+        () => `/*__EMBEDDED_CONFIG_START__*/\n    const EMBEDDED_CONFIG = ${safeJson};\n    /*__EMBEDDED_CONFIG_END__*/`
+      );
+      return htmlText;
+    }
+
+    function copyTextSafely(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg);
+        }).catch(() => fallbackCopyText(text, successMsg));
+      } else {
+        fallbackCopyText(text, successMsg);
+      }
+    }
+
+    function fallbackCopyText(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('請從視窗內手動全選複製');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function exportStandaloneHtmlCard() {
+      const htmlText = buildStandaloneHtmlText();
+      const blob = new Blob([htmlText], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeName = (state.recipient || 'friend').replace(/[^\w\u4e00-\u9fff-]/g, '');
+      a.href = url;
+      a.download = `starlight-card-${safeName || 'gift'}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('已觸發下載（若預覽無法存檔，請改用下方複製 HTML）');
+    }
+
+    let transferMode = 'paste';
+    function openTransferModal(mode, initialText) {
+      transferMode = mode;
+      const modal = document.getElementById('text-transfer-modal');
+      const title = document.getElementById('transfer-title');
+      const desc = document.getElementById('transfer-desc');
+      const ta = document.getElementById('transfer-textarea');
+      const btn = document.getElementById('btn-transfer-action');
+
+      if (mode === 'copy-draft') {
+        title.textContent = '複製存檔碼（含名字、文字與照片）';
+        desc.textContent = '請點下方按鈕複製，貼到你的備忘錄保存；之後按「貼上還原」即可一秒帶回全部設定。';
+        ta.value = initialText || '';
+        ta.readOnly = true;
+        btn.textContent = '一鍵複製存檔碼';
+      } else if (mode === 'copy-html') {
+        title.textContent = '複製完整互動卡片 HTML';
+        desc.textContent = '請點下方按鈕複製全部程式碼，貼到記事本並另存為 .html 檔（例如 birthday.html），傳給朋友即可直接用瀏覽器打開。';
+        ta.value = initialText || '';
+        ta.readOnly = true;
+        btn.textContent = '一鍵複製完整 HTML';
+      } else {
+        title.textContent = '貼上存檔碼還原';
+        desc.textContent = '將先前保存的存檔碼貼在下方，點「套用還原」即可帶回名字、祝福語與照片。';
+        ta.value = '';
+        ta.readOnly = false;
+        btn.textContent = '套用還原';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => { ta.focus(); if (ta.readOnly) ta.select(); }, 50);
+    }
+
+    function closeTransferModal() {
+      const modal = document.getElementById('text-transfer-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function exportPostcardPng() {
+      if (!renderer) return;
+      renderer.render(scene, camera);
+
+      const out = document.createElement('canvas');
+      const w = 1440, h = 900;
+      out.width = w;
+      out.height = h;
+      const ctx = out.getContext('2d');
+
+      // Background gradient
+      const themeObj = THEMES[state.theme];
+      const bg = ctx.createRadialGradient(w * 0.62, h * 0.44, 40, w * 0.5, h * 0.5, w * 0.72);
+      bg.addColorStop(0, themeObj.bgBottom);
+      bg.addColorStop(1, themeObj.bgTop);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Draw WebGL 3D canvas scaled cleanly
+      const glCanvas = renderer.domElement;
+      const scale = Math.max(w / glCanvas.width, h / glCanvas.height);
+      const dw = glCanvas.width * scale;
+      const dh = glCanvas.height * scale;
+      ctx.drawImage(glCanvas, (w - dw) / 2, (h - dh) / 2, dw, dh);
+
+      // Subtle vignette on left for text readability
+      const leftFade = ctx.createLinearGradient(0, 0, w * 0.48, 0);
+      leftFade.addColorStop(0, 'rgba(8, 5, 18, 0.52)');
+      leftFade.addColorStop(1, 'rgba(8, 5, 18, 0)');
+      ctx.fillStyle = leftFade;
+      ctx.fillRect(0, 0, w * 0.5, h);
+
+      // Editorial text overlay
+      ctx.fillStyle = 'rgba(253, 230, 138, 0.85)';
+      ctx.font = '500 18px Inter, sans-serif';
+      ctx.fillText((state.date || '').toUpperCase(), 76, 300);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'italic 600 66px "Cormorant Garamond", Georgia, serif';
+      ctx.fillText((state.headline || themeObj.defaultHeadline) + ',', 76, 376);
+
+      ctx.fillStyle = '#fde68a';
+      ctx.fillText((state.recipient || 'Friend') + '.', 76, 448);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.78)';
+      ctx.font = 'italic 26px "Cormorant Garamond", Georgia, serif';
+      ctx.fillText(state.subtitle || '', 76, 498);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.font = '400 22px "Noto Serif TC", Georgia, serif';
+      const lines = (state.message || '').split('\n');
+      lines.forEach((ln, i) => ctx.fillText(ln, 76, 554 + i * 36));
+
+      if (state.sender) {
+        ctx.fillStyle = 'rgba(253, 230, 138, 0.8)';
+        ctx.font = '400 18px Inter, sans-serif';
+        ctx.fillText(`— From ${state.sender}`, 76, 574 + lines.length * 36);
+      }
+
+      const a = document.createElement('a');
+      a.href = out.toDataURL('image/png');
+      a.download = `starlight-postcard-${state.recipient || 'card'}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('已下載星光明信片 (.png)');
+    }
+
+    function copyShareLink() {
+      const input = document.getElementById('share-link-input');
+      const text = input.value;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('已複製分享連結');
+        }).catch(() => fallbackCopy(input));
+      } else {
+        fallbackCopy(input);
+      }
+    }
+
+    function fallbackCopy(input) {
+      input.select();
+      input.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('已複製分享連結');
+      } catch (e) {
+        showToast('請手動選取複製連結');
+      }
+    }
+
+    // =========================================================================
+    // 9. WIRE UP EVENTS & BOOT
+    // =========================================================================
+    function bindUIEvents() {
+      document.getElementById('wax-seal-btn').addEventListener('click', openEnvelope);
+      document.getElementById('env-open-text-btn').addEventListener('click', openEnvelope);
+      document.getElementById('envelope-card').addEventListener('click', () => {
+        if (document.getElementById('envelope-card').classList.contains('opening') && performance.now() - envelopeOpenedAt > 1100) {
+          dismissEnvelopeNow();
+        }
+      });
+      document.getElementById('btn-replay-env').addEventListener('click', replayEnvelope);
+      document.getElementById('btn-enter-universe').addEventListener('click', dismissEnvelopeNow);
+
+      document.getElementById('btn-music').addEventListener('click', () => MusicEngine.toggle());
+      document.getElementById('btn-customize').addEventListener('click', openDrawer);
+      document.getElementById('btn-close-drawer').addEventListener('click', closeDrawer);
+      document.getElementById('btn-save-draft').addEventListener('click', exportDraftJson);
+      document.getElementById('input-load-draft').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) importDraftJson(e.target.files[0]);
+        e.target.value = '';
+      });
+      document.getElementById('btn-reset-draft').addEventListener('click', resetDraftToDefault);
+
+      document.getElementById('btn-share').addEventListener('click', openShareModal);
+      document.getElementById('btn-drawer-share').addEventListener('click', openShareModal);
+      document.getElementById('btn-close-share').addEventListener('click', closeShareModal);
+      document.getElementById('share-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'share-modal') closeShareModal();
+      });
+
+      document.getElementById('btn-preview-gift').addEventListener('click', () => {
+        closeDrawer();
+        replayEnvelope();
+      });
+
+      document.getElementById('btn-export-html').addEventListener('click', exportStandaloneHtmlCard);
+      document.getElementById('btn-publish-github').addEventListener('click', publishToGitHub);
+      document.getElementById('btn-copy-gh-url').addEventListener('click', () => {
+        const u = document.getElementById('gh-result-url').value;
+        if (u) copyTextSafely(u, '已複製朋友專屬網址！');
+      });
+      document.getElementById('btn-copy-html').addEventListener('click', () => {
+        const htmlText = buildStandaloneHtmlText();
+        copyTextSafely(htmlText, '已複製完整卡片 HTML 程式碼');
+        openTransferModal('copy-html', htmlText);
+      });
+      document.getElementById('btn-copy-draft').addEventListener('click', () => {
+        const jsonText = JSON.stringify(getSerializableDraft());
+        copyTextSafely(jsonText, '已複製存檔碼，可貼到備忘錄保存');
+        openTransferModal('copy-draft', jsonText);
+      });
+      document.getElementById('btn-paste-draft').addEventListener('click', () => {
+        openTransferModal('paste', '');
+      });
+      document.getElementById('btn-close-transfer').addEventListener('click', closeTransferModal);
+      document.getElementById('text-transfer-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'text-transfer-modal') closeTransferModal();
+      });
+      document.getElementById('btn-transfer-action').addEventListener('click', () => {
+        const ta = document.getElementById('transfer-textarea');
+        if (transferMode === 'paste') {
+          try {
+            const parsed = JSON.parse(ta.value.trim());
+            applyConfigObject(parsed);
+            generateShapeTargets(state.theme, state.zodiacId);
+            rebuildPolaroidMeshes();
+            syncAllUI();
+            autoSaveDraft();
+            closeTransferModal();
+            showToast('已成功還原存檔（名字、文字與照片）！');
+          } catch (err) {
+            showToast('存檔碼格式不完整，請確認已完整貼上');
+          }
+        } else {
+          copyTextSafely(ta.value, transferMode === 'copy-html' ? '已複製完整 HTML 程式碼！' : '已複製存檔碼！');
+        }
+      });
+      document.getElementById('btn-export-png').addEventListener('click', exportPostcardPng);
+      document.getElementById('btn-copy-link').addEventListener('click', copyShareLink);
+
+      document.getElementById('btn-gather').addEventListener('click', () => {
+        state.isScattered = false;
+        syncAllUI();
+      });
+      document.getElementById('btn-scatter').addEventListener('click', () => {
+        state.isScattered = true;
+        syncAllUI();
+      });
+
+      // Theme buttons (both bottom quick switcher & drawer cards)
+      document.querySelectorAll('.quick-theme-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTheme(btn.dataset.quickTheme));
+      });
+      document.querySelectorAll('.theme-card-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTheme(btn.dataset.themeCard));
+      });
+
+      // Form inputs live update
+      const bindInput = (id, key) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          state[key] = e.target.value;
+          syncAllUI();
+        });
+      };
+      bindInput('input-recipient', 'recipient');
+      bindInput('input-sender', 'sender');
+      bindInput('input-date', 'date');
+      bindInput('input-headline', 'headline');
+      bindInput('input-subtitle', 'subtitle');
+      bindInput('input-message', 'message');
+
+      // Photo upload inputs
+      document.getElementById('quick-photo-input').addEventListener('change', (e) => {
+        handlePhotoUploads(e.target.files);
+        e.target.value = '';
+      });
+      document.getElementById('drawer-photo-input').addEventListener('change', (e) => {
+        handlePhotoUploads(e.target.files);
+        e.target.value = '';
+      });
+
+      // Lightbox controls
+      document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
+      document.getElementById('photo-lightbox').addEventListener('click', (e) => {
+        if (e.target.id === 'photo-lightbox') closeLightbox();
+      });
+      document.getElementById('lightbox-prev').addEventListener('click', () => {
+        const nextIdx = (state.activeLightboxIndex - 1 + state.photos.length) % state.photos.length;
+        openLightbox(nextIdx);
+      });
+      document.getElementById('lightbox-next').addEventListener('click', () => {
+        const nextIdx = (state.activeLightboxIndex + 1) % state.photos.length;
+        openLightbox(nextIdx);
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (e.key === 'Escape') {
+          closeLightbox();
+          closeDrawer();
+          closeShareModal();
+        } else if (e.code === 'Space') {
+          e.preventDefault();
+          state.isScattered = !state.isScattered;
+          syncAllUI();
+        } else if (state.activeLightboxIndex >= 0 && e.key === 'ArrowRight') {
+          openLightbox((state.activeLightboxIndex + 1) % state.photos.length);
+        } else if (state.activeLightboxIndex >= 0 && e.key === 'ArrowLeft') {
+          openLightbox((state.activeLightboxIndex - 1 + state.photos.length) % state.photos.length);
+        }
+      });
+    }
+
+    window.addEventListener('load', () => {
+      buildZodiacGrid();
+      bindUIEvents();
+      syncAllUI();
+      initThreeScene();
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
